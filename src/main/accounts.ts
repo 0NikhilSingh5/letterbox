@@ -536,6 +536,12 @@ export class AccountManager {
 
   private unload(account: Account): void {
     if (this.loaded.get(account.id) !== account) return;
+    // A quick click can bring a closing tab back on screen before its fade ends. Move off it.
+    if (this.activeId === account.id) {
+      const next = this.neighbour(account.id);
+      if (next) this.switchTo(next.id);
+      else this.activeId = null;
+    }
     this.loaded.delete(account.id);
     this.win.contentView.removeChildView(account.view);
     account.destroy();
