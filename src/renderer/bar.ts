@@ -1,7 +1,6 @@
 // The top bar: the accounts button, one tab per open account, and the add button.
 (() => {
   const api = window.letterbox;
-  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const tabsEl = byId<HTMLDivElement>('tabs');
   const indicator = byId<HTMLDivElement>('indicator');
   const glide = byId<HTMLDivElement>('glide');
@@ -99,28 +98,20 @@
   }
 
   function createTab(id: string): HTMLElement {
-    const tab = document.createElement('div');
-    tab.className = 'tab';
+    const tab = el('div', 'tab');
     tab.dataset.id = id;
     tab.tabIndex = 0;
     tab.setAttribute('role', 'tab');
 
-    const avatar = document.createElement('span');
-    avatar.className = 'avatar';
-    const label = document.createElement('span');
-    label.className = 'label';
-    const badge = document.createElement('span');
-    badge.className = 'badge';
+    const badge = el('span', 'badge');
     badge.hidden = true;
-    const pin = document.createElement('span');
-    pin.className = 'pin';
+    const pin = el('span', 'pin');
     pin.innerHTML = lbIcon('pin');
-    const close = document.createElement('button');
+    const close = el('button', 'close');
     close.type = 'button';
-    close.className = 'close';
     close.setAttribute('aria-label', 'Close tab');
     close.innerHTML = lbIcon('close');
-    tab.append(avatar, label, badge, pin, close);
+    tab.append(el('span', 'avatar'), el('span', 'label'), badge, pin, close);
 
     tab.addEventListener('click', () => api.act({ type: 'open', id }));
     tab.addEventListener('keydown', (event) => {
@@ -170,16 +161,7 @@
       return;
     }
     tab.classList.add('leaving');
-    let gone = false;
-    const remove = () => {
-      if (gone) return;
-      gone = true;
-      tab.remove();
-    };
-    tab.addEventListener('transitionend', (event) => {
-      if (event.propertyName === 'max-width') remove();
-    });
-    setTimeout(remove, 450);
+    void lbAfterTransition(tab, 450, 'max-width').then(() => tab.remove());
   }
 
   /**
@@ -221,19 +203,11 @@
       : 'Sign in once and Letterbox keeps you signed in, with notifications for every account.';
     emptyList.replaceChildren(
       ...closed.map((account) => {
-        const button = document.createElement('button');
+        const button = el('button', 'empty-account');
         button.type = 'button';
-        button.className = 'empty-account';
-        const avatar = document.createElement('span');
-        avatar.className = 'avatar';
+        const avatar = el('span', 'avatar');
         lbFillAvatar(avatar, account);
-        const name = document.createElement('span');
-        name.className = 'empty-name';
-        name.textContent = account.label;
-        const go = document.createElement('span');
-        go.className = 'empty-go';
-        go.textContent = 'Open';
-        button.append(avatar, name, go);
+        button.append(avatar, el('span', 'empty-name', account.label), el('span', 'empty-go', 'Open'));
         button.addEventListener('click', () => api.act({ type: 'open', id: account.id }));
         return button;
       }),
@@ -273,13 +247,23 @@
   let output: GainNode | null = null;
   const decoded = new Map<string, AudioBuffer>();
 
-  /** One soft note: a quick fade in, then a smooth fade out, so there are no clicks. */
-  function note(ctx: AudioContext, freq: number, at: number, duration: number, peak: number, type: OscillatorType = 'sine', attack = 0.012): void {
+  /** One soft note: a quick fade in, then a smooth fade out, so there are no clicks. A glide bends the pitch to another note. */
+  function note(
+    ctx: AudioContext,
+    freq: number,
+    at: number,
+    duration: number,
+    peak: number,
+    type: OscillatorType = 'sine',
+    attack = 0.012,
+    glide?: { to: number; over: number },
+  ): void {
     const t = ctx.currentTime + at;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
+    if (glide) osc.frequency.exponentialRampToValueAtTime(glide.to, t + glide.over);
     gain.gain.setValueAtTime(0.0001, t);
     gain.gain.exponentialRampToValueAtTime(peak, t + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
@@ -294,20 +278,7 @@
       note(ctx, 880, 0, 0.45, 0.22);
       note(ctx, 1318.5, 0.11, 0.6, 0.2);
     },
-    bubble: (ctx) => {
-      const t = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(380, t);
-      osc.frequency.exponentialRampToValueAtTime(980, t + 0.09);
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.26, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-      osc.connect(gain).connect(output as GainNode);
-      osc.start(t);
-      osc.stop(t + 0.2);
-    },
+    bubble: (ctx) => note(ctx, 380, 0, 0.15, 0.26, 'sine', 0.01, { to: 980, over: 0.09 }),
     bell: (ctx) => {
       note(ctx, 1046.5, 0, 1.2, 0.2, 'sine', 0.004);
       note(ctx, 2093, 0, 0.7, 0.07, 'sine', 0.004);

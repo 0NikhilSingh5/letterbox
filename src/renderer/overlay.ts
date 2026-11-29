@@ -2,7 +2,6 @@
 // the quick account list under the + button, and the fade between accounts.
 (() => {
   const api = window.letterboxOverlay;
-  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const cover = byId<HTMLDivElement>('cover');
   const scrim = byId<HTMLDivElement>('scrim');
   const manager = byId<HTMLElement>('manager');
@@ -125,13 +124,6 @@
 
   // ---- Small helpers -------------------------------------------------------------
 
-  function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
-
   function icon(name: string, className = 'icon'): HTMLSpanElement {
     const span = el('span', className);
     span.innerHTML = lbIcon(name);
@@ -158,10 +150,7 @@
     }
     layer.classList.remove('open');
     layer.classList.add('closing');
-    let finished = false;
     const finish = () => {
-      if (finished) return;
-      finished = true;
       // It may have been opened again while it was closing.
       if (layer.classList.contains('closing')) {
         layer.hidden = true;
@@ -170,10 +159,7 @@
       done?.();
     };
     if (lbReducedMotion.matches) finish();
-    else {
-      layer.addEventListener('transitionend', finish, { once: true });
-      setTimeout(finish, 240);
-    }
+    else void lbAfterTransition(layer, 240).then(finish);
   }
 
   /** Tells the app when nothing is left on screen, so the overlay can step aside. */
@@ -218,14 +204,7 @@
     }
     cover.style.transition = `opacity ${ms}ms ${easing}`;
     cover.style.opacity = String(to);
-    let fired = false;
-    const finish = () => {
-      if (fired) return;
-      fired = true;
-      done();
-    };
-    cover.addEventListener('transitionend', finish, { once: true });
-    setTimeout(finish, ms + 60);
+    void lbAfterTransition(cover, ms + 60).then(done);
   }
 
   function coverPage(color: string, top: number): void {
@@ -330,14 +309,10 @@
     void manager.offsetHeight;
     manager.style.transition = 'height 340ms var(--ease)';
     manager.style.height = `${to}px`;
-    const done = (event?: TransitionEvent) => {
-      if (event && (event.target !== manager || event.propertyName !== 'height')) return;
-      manager.removeEventListener('transitionend', done);
+    void lbAfterTransition(manager, 420, 'height').then(() => {
       manager.style.height = '';
       manager.style.transition = '';
-    };
-    manager.addEventListener('transitionend', done);
-    setTimeout(() => done(), 420);
+    });
   }
 
   function accountsPage(): HTMLElement[] {

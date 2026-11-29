@@ -1,5 +1,29 @@
 // Helpers shared by the top bar and the overlay. Loaded as a plain script before each page's own.
 
+const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+/** A new element with a class name and, if given, its text. */
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** Resolves when the element's own transition ends (just this property, if given), or after ms at the latest. */
+function lbAfterTransition(node: HTMLElement, ms: number, property?: string): Promise<void> {
+  return new Promise((resolve) => {
+    const done = (event?: TransitionEvent) => {
+      if (event && (event.target !== node || (property && event.propertyName !== property))) return;
+      node.removeEventListener('transitionend', done);
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    node.addEventListener('transitionend', done);
+  });
+}
+
 /** Line icons on a 24px grid, drawn with round 2px strokes. */
 const LB_ICONS: Record<string, string> = {
   plus: '<path d="M12 5.5v13M5.5 12h13"/>',
@@ -94,32 +118,23 @@ function lbMarquee(scope: ParentNode): void {
   }
 }
 
-async function lbRoll(el: HTMLElement, distance: number): Promise<void> {
+function lbRoll(el: HTMLElement, distance: number): Promise<void> {
+  // An easy reading pace there, never rushed for short overflows. A rest, then a quicker way back.
+  const there = Math.max(1400, (distance / 45) * 1000);
+  const total = there + 1400 + 900;
+  const end = `-${distance}px`;
   el.classList.add('rolling');
-  // An easy reading pace, never rushed for short overflows.
-  const duration = Math.max(1400, (distance / 45) * 1000);
-  await lbScroll(el, 0, distance, duration);
-  await new Promise((resolve) => window.setTimeout(resolve, 1400));
-  await lbScroll(el, distance, 0, Math.min(900, duration));
-  el.classList.remove('rolling');
-}
-
-function lbScroll(el: HTMLElement, from: number, to: number, ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const start = performance.now();
-    const step = (now: number) => {
-      if (!el.isConnected) {
-        resolve();
-        return;
-      }
-      const t = Math.min(1, (now - start) / ms);
-      const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-      el.scrollLeft = from + (to - from) * eased;
-      if (t < 1) requestAnimationFrame(step);
-      else resolve();
-    };
-    requestAnimationFrame(step);
-  });
+  return el
+    .animate(
+      [
+        { textIndent: '0px', easing: 'ease-in-out' },
+        { textIndent: end, offset: there / total },
+        { textIndent: end, offset: (there + 1400) / total, easing: 'ease-in-out' },
+        { textIndent: '0px' },
+      ],
+      total,
+    )
+    .finished.then(() => el.classList.remove('rolling'));
 }
 
 /** A soft highlight that glides to whichever item the pointer is over. */
