@@ -49,8 +49,6 @@ let accounts: AccountManager;
 let overlay: Overlay;
 let notifier: MailNotifier;
 let tray: Tray | null = null;
-/** The sound list reads a folder, and state goes out on every Gmail title change, so keep it a few seconds. */
-let soundsCache: { list: UiSound[]; at: number } | null = null;
 let quitting = false;
 let shownOnce = false;
 let trayHasUnread: boolean | null = null;
@@ -128,7 +126,6 @@ function start(): void {
     accounts.restore();
     createTray();
     registerIpc();
-    nativeTheme.on('updated', scheduleBroadcast);
 
     if (app.isPackaged && !store.data.loginItemSet) setLaunchAtLogin(true);
     registerMailtoHandler();
@@ -317,11 +314,6 @@ function uiAccount(stored: StoredAccount): UiAccount {
   };
 }
 
-function sounds(): UiSound[] {
-  if (!soundsCache || Date.now() - soundsCache.at > 5_000) soundsCache = { list: listSounds(), at: Date.now() };
-  return soundsCache.list;
-}
-
 /** Plays a sound through the bar page, which stays loaded even while the window is hidden. */
 function playSound(id: string): void {
   const cue = soundCue(id);
@@ -340,7 +332,7 @@ function broadcast(): void {
       startAtLogin: launchesAtLogin(),
       installed: app.isPackaged,
       notifications: store.data.appNotifications !== false,
-      sounds: sounds(),
+      sounds: listSounds(),
       theme: theme.mode,
     },
   };
@@ -513,14 +505,8 @@ function act(action: AccountAction): void {
       playSound(action.sound);
       break;
     }
-    case 'preview-sound':
-      if (isKnownSound(action.sound)) playSound(action.sound);
-      break;
     case 'add-sound':
-      void addSounds(win).then(() => {
-        soundsCache = null;
-        scheduleBroadcast();
-      });
+      void addSounds(win).then(scheduleBroadcast);
       break;
     case 'open-sounds':
       openSoundsFolder();
@@ -579,8 +565,6 @@ function parseAction(raw: unknown): AccountAction | null {
       return isId(a.id) && typeof a.enabled === 'boolean' ? { type: 'account-notify', id: a.id, enabled: a.enabled } : null;
     case 'account-sound':
       return isId(a.id) && isSoundId(a.sound) ? { type: 'account-sound', id: a.id, sound: a.sound } : null;
-    case 'preview-sound':
-      return isSoundId(a.sound) ? { type: 'preview-sound', sound: a.sound } : null;
     case 'add-sound':
     case 'open-sounds':
       return { type: a.type };

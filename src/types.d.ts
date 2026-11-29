@@ -95,7 +95,6 @@ type AccountAction =
   | { type: 'notifications'; enabled: boolean }
   | { type: 'account-notify'; id: string; enabled: boolean }
   | { type: 'account-sound'; id: string; sound: string }
-  | { type: 'preview-sound'; sound: string }
   | { type: 'add-sound' }
   | { type: 'open-sounds' }
   | { type: 'theme'; theme: ThemeChoice };
