@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 · 30 November 2026
+
+Fixes and clean-ups.
+
+- Clicking a tab while it closes no longer leaves the window blank
+- A sound file that can't be added now shows a message, instead of nothing
+- Dark mode no longer starts with a light bar for a moment
+- Double-clicking a tab no longer renames it. Rename is in its right-click menu
+- The Gmail settings menu item is gone. Gmail's own gear opens the same page
+- The installer now sets up `mailto:` links, so the app doesn't have to at start
+- The app checks the colour a Gmail page reports before using it
+
 ## 0.1.0 · 29 November 2026
 
 First release.
