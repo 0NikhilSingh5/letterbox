@@ -666,9 +666,6 @@ function registerIpc(): void {
     overlay.markReady();
     broadcast();
   });
-  ipcMain.on('ui:switch', (event, id: unknown) => {
-    if (fromUi(event) && isId(id)) accounts.switchTo(id, true);
-  });
   ipcMain.on('ui:act', (event, raw: unknown) => {
     if (!fromUi(event)) return;
     const action = parseAction(raw);

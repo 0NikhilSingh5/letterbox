@@ -411,8 +411,7 @@
 
   function choose(account: UiAccount): void {
     closeAll();
-    if (account.open) api.switchTo(account.id);
-    else api.act({ type: 'open', id: account.id });
+    api.act({ type: 'open', id: account.id });
   }
 
   function settingRows(): HTMLElement[] {
@@ -702,8 +701,7 @@
 
     const pick = () => {
       closeSwitcher();
-      if (account.open) api.switchTo(account.id);
-      else api.act({ type: 'open', id: account.id });
+      api.act({ type: 'open', id: account.id });
     };
     row.addEventListener('click', pick);
     row.addEventListener('keydown', (event) => {
@@ -810,14 +808,8 @@
     manager.querySelector(`.row[data-id="${id}"]`)?.classList.add('menu-open');
 
     const items: (HTMLElement | null)[] = [
-      account.open && account.id !== state?.activeId
-        ? menuItem('open', 'Switch to this account', () => {
-            closeAll();
-            api.switchTo(id);
-          })
-        : null,
-      !account.open
-        ? menuItem('open', 'Open tab', () => {
+      account.id !== state?.activeId
+        ? menuItem('open', account.open ? 'Switch to this account' : 'Open tab', () => {
             closeAll();
             api.act({ type: 'open', id });
           })

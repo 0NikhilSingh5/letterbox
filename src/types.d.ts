@@ -107,7 +107,6 @@ interface BadgeImages {
 interface LetterboxBarApi {
   onState(callback: (state: UiState) => void): void;
   onSound(callback: (cue: SoundCue) => void): void;
-  switchTo(id: string): void;
   act(action: AccountAction): void;
   openManager(anchor: Point): void;
   openMenu(id: string, anchor: Point): void;
@@ -120,7 +119,6 @@ interface LetterboxBarApi {
 interface LetterboxOverlayApi {
   onState(callback: (state: UiState) => void): void;
   onCommand(callback: (command: OverlayCommand) => void): void;
-  switchTo(id: string): void;
   act(action: AccountAction): void;
   covered(): void;
   revealed(): void;

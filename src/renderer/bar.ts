@@ -122,9 +122,9 @@
     close.innerHTML = lbIcon('close');
     tab.append(avatar, label, badge, pin, close);
 
-    tab.addEventListener('click', () => api.switchTo(id));
+    tab.addEventListener('click', () => api.act({ type: 'open', id }));
     tab.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') api.switchTo(id);
+      if (event.key === 'Enter' || event.key === ' ') api.act({ type: 'open', id });
     });
     // Middle click closes, like a browser tab.
     tab.addEventListener('mousedown', (event) => {

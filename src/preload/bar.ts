@@ -8,7 +8,6 @@ const api: LetterboxBarApi = {
   onSound: (callback) => {
     ipcRenderer.on('sound:play', (_event, cue: SoundCue) => callback(cue));
   },
-  switchTo: (id) => ipcRenderer.send('ui:switch', id),
   act: (action) => ipcRenderer.send('ui:act', action),
   openManager: (anchor) => ipcRenderer.send('bar:manager', anchor),
   openMenu: (id, anchor) => ipcRenderer.send('bar:menu', id, anchor),
