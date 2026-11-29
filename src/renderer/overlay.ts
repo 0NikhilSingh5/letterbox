@@ -15,8 +15,6 @@
   type Page = 'accounts' | 'notifications' | 'quiet';
 
   let state: UiState | null = null;
-  /** Quiet hours changed on the page, in case it redraws before the app sends them back. */
-  const quietDrafts = new Map<string, QuietHours>();
   let managerAnchor: Point = { x: 6, y: 40 };
   let managerOpen = false;
   let managerKey = '';
@@ -263,6 +261,16 @@
     return name;
   }
 
+  /** The photo and name for a settings row, with the address under a name the user picked. */
+  function photoAndName(account: UiAccount): [HTMLElement, HTMLElement] {
+    const avatar = el('span', 'avatar');
+    lbFillAvatar(avatar, account);
+    const who = el('span', 'who');
+    who.append(nameLine(account));
+    if (account.email && account.label !== account.email) who.append(el('span', 'sub', account.email));
+    return [avatar, who];
+  }
+
   // ---- Accounts panel -------------------------------------------------------------
 
   function openManager(anchor: Point): void {
@@ -272,7 +280,6 @@
     managerKey = '';
     page = 'accounts';
     pageMotion = null;
-    quietDrafts.clear();
     renderManager();
     manager.style.left = `${clamp(anchor.x, 8, innerWidth - MANAGER_WIDTH - 8)}px`;
     manager.style.top = `${anchor.y + 4}px`;
@@ -294,7 +301,6 @@
     pageMotion = next === 'accounts' ? 'back' : 'forward';
     page = next;
     managerKey = '';
-    quietDrafts.clear();
     renderManager();
   }
 
@@ -311,20 +317,11 @@
     return head;
   }
 
-  /**
-   * What the open page draws from. The quiet hours page leaves out unread counts and its own
-   * settings, so new mail or a saved time never redraws it while you type a time.
-   */
-  function pageKey(s: UiState): string {
-    if (page !== 'quiet') return JSON.stringify([page, s.accounts, s.activeId, s.settings, s.theme]);
-    const accounts = s.accounts.map((a) => [a.id, a.label, a.email, a.avatar, a.pinned]);
-    return JSON.stringify([page, accounts, s.settings.notifications]);
-  }
-
   function renderManager(): void {
     if (!state) return;
     // The app sends state on every Gmail title change. Only redraw when the panel would differ.
-    const key = pageKey(state);
+    // The quiet hours page draws once when it opens, so no redraw cuts off a time being typed.
+    const key = page === 'quiet' ? page : JSON.stringify([page, state.accounts, state.activeId, state.settings, state.theme]);
     if (key === managerKey) return;
     managerKey = key;
 
@@ -578,12 +575,6 @@
     row.dataset.id = account.id;
     row.classList.toggle('off', !account.notify);
 
-    const avatar = el('span', 'avatar');
-    lbFillAvatar(avatar, account);
-    const who = el('span', 'who');
-    who.append(nameLine(account));
-    if (account.email && account.label !== account.email) who.append(el('span', 'sub', account.email));
-
     const pick = el('button', 'sound-pick');
     pick.type = 'button';
     pick.title = 'Sound for this account';
@@ -600,7 +591,7 @@
       api.act({ type: 'account-notify', id: account.id, enabled: on });
     });
 
-    row.append(avatar, who, pick, toggle);
+    row.append(...photoAndName(account), pick, toggle);
     return row;
   }
 
@@ -634,16 +625,9 @@
   // ---- Quiet hours page -------------------------------------------------------------
 
   function quietPage(): HTMLElement[] {
-    const settings = (state as UiState).settings;
-    const help = el(
-      'p',
-      'help',
-      settings.notifications
-        ? 'No pop-ups or sounds from an account during its quiet hours. Its mail still comes in.'
-        : 'New mail notifications are off, so nothing pops up anyway.',
-    );
-    const list = el('div', 'quiet-list');
-    list.classList.toggle('muted', !settings.notifications);
+    const help = el('p', 'help', 'No pop-ups or sounds from an account during its quiet hours, Chat included. Its mail still comes in.');
+    // The same list and rows as the sounds, with the times wrapping under each name.
+    const list = el('div', 'sound-list');
     const accounts = (state as UiState).accounts.filter((a) => a.email);
     if (accounts.length) list.append(...accounts.map(quietRow));
     else list.append(el('p', 'help', 'Sign in to an account to give it quiet hours.'));
@@ -652,21 +636,11 @@
 
   /** One account's quiet hours. Switching them on opens up the times below. */
   function quietRow(account: UiAccount): HTMLElement {
-    const quiet = { ...(quietDrafts.get(account.id) ?? account.quiet) };
-    const save = () => {
-      quietDrafts.set(account.id, { ...quiet });
-      api.act({ type: 'account-quiet', id: account.id, quiet: { ...quiet } });
-    };
+    const quiet = { ...account.quiet };
+    const save = () => api.act({ type: 'account-quiet', id: account.id, quiet });
 
-    const row = el('div', 'quiet-row');
-    row.dataset.id = account.id;
+    const row = el('div', 'sound-row quiet-row');
     row.classList.toggle('on', quiet.on);
-
-    const avatar = el('span', 'avatar');
-    lbFillAvatar(avatar, account);
-    const who = el('span', 'who');
-    who.append(nameLine(account));
-    if (account.email && account.label !== account.email) who.append(el('span', 'sub', account.email));
 
     const detail = el('div', 'quiet-detail');
     // Folded away while off, so Tab skips the times too.
@@ -677,8 +651,6 @@
       detail.inert = !on;
       save();
     });
-    const head = el('div', 'quiet-head');
-    head.append(avatar, who, toggle);
 
     const times = el('div', 'quiet-times');
     times.append(
@@ -709,7 +681,7 @@
     const inner = el('div', 'quiet-inner');
     inner.append(times, weekends);
     detail.append(inner);
-    row.append(head, detail);
+    row.append(...photoAndName(account), toggle, detail);
     return row;
   }
 
@@ -717,7 +689,6 @@
   function timeField(value: string, label: string, onChange: (time: string) => void): HTMLInputElement {
     const input = el('input', 'time');
     input.type = 'time';
-    input.required = true;
     input.value = value;
     input.setAttribute('aria-label', label);
     let saved = value;

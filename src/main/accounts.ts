@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { handleDownloads } from './downloads';
 import { GMAIL_URL, isGmail, isGmailMarketing, isGoogleOrigin, isGoogleSignIn, isWebUrl, parseUrl, SIGN_IN_URL } from './links';
 import { applyWebPolicy } from './policy';
+import { isQuiet } from './quiet';
 import { store, StoredAccount } from './store';
 
 /** Gmail's page background in the default light theme. */
@@ -28,24 +29,27 @@ export function partitionFor(id: string): string {
   return `persist:account-${id}`;
 }
 
-function allowPermission(permission: string, origin: string): boolean {
+function allowPermission(permission: string, origin: string, account: StoredAccount): boolean {
   if (!ALLOWED_PERMISSIONS.has(permission) || !isGoogleOrigin(origin)) return false;
-  // While the app shows its own new-mail pop-ups, Gmail's own would be duplicates.
-  // Chat and other Google pages inside Gmail keep theirs.
-  if (permission === 'notifications' && store.data.appNotifications !== false) {
+  if (permission === 'notifications') {
+    // Quiet hours stop every pop-up from the account, Chat's too. Chromium asks again before
+    // each one, so they come back by themselves when the quiet hours end.
+    if (isQuiet(account.quiet)) return false;
+    // While the app shows its own new-mail pop-ups, Gmail's own would be duplicates.
+    // Chat and other Google pages inside Gmail keep theirs.
     const url = parseUrl(origin);
-    if (url && isGmail(url)) return false;
+    if (store.data.appNotifications !== false && url && isGmail(url)) return false;
   }
   return true;
 }
 
-function prepareSession(ses: Session, getWindow: () => BrowserWindow): void {
+function prepareSession(ses: Session, getWindow: () => BrowserWindow, account: StoredAccount): void {
   if (preparedSessions.has(ses)) return;
   preparedSessions.add(ses);
   ses.setPermissionRequestHandler((_contents, permission, callback, details) => {
-    callback(allowPermission(permission, details.requestingUrl));
+    callback(allowPermission(permission, details.requestingUrl, account));
   });
-  ses.setPermissionCheckHandler((_contents, permission, origin) => allowPermission(permission, origin));
+  ses.setPermissionCheckHandler((_contents, permission, origin) => allowPermission(permission, origin, account));
   handleDownloads(ses, getWindow);
 }
 
@@ -78,7 +82,7 @@ export class Account {
     readonly stored: StoredAccount,
     private readonly hooks: AccountHooks,
   ) {
-    prepareSession(session.fromPartition(this.partition), hooks.window);
+    prepareSession(session.fromPartition(this.partition), hooks.window, stored);
     this.view = new WebContentsView({
       webPreferences: {
         partition: this.partition,

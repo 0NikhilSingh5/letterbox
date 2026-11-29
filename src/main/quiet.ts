@@ -9,7 +9,6 @@ export function isQuietHours(value: unknown): value is QuietHours {
   const q = value as Partial<QuietHours> | null;
   return (
     !!q &&
-    typeof q === 'object' &&
     typeof q.on === 'boolean' &&
     typeof q.weekends === 'boolean' &&
     typeof q.from === 'string' &&
@@ -28,8 +27,8 @@ export function readQuiet(value: unknown): QuietHours {
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
 /**
- * Whether the quiet hours cover this moment. "22:00 to 07:00" runs past midnight, and the same
- * time at both ends means all day.
+ * Whether the quiet hours cover this moment. "22:00 to 07:00" runs past midnight. The same time
+ * at both ends is no time at all, so with All weekend that means weekends only.
  */
 export function isQuiet(value: unknown, now = new Date()): boolean {
   const quiet = readQuiet(value);
@@ -39,6 +38,5 @@ export function isQuiet(value: unknown, now = new Date()): boolean {
   const from = minutes(quiet.from);
   const to = minutes(quiet.to);
   const time = now.getHours() * 60 + now.getMinutes();
-  if (from === to) return true;
-  return from < to ? time >= from && time < to : time >= from || time < to;
+  return from < to ? time >= from && time < to : from > to && (time >= from || time < to);
 }

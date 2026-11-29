@@ -200,8 +200,7 @@ body {
 
 /* A faint line between accounts, starting after the photo and fading out at both ends. */
 .rows .row + .row::before,
-.sound-row + .sound-row::before,
-.quiet-row + .quiet-row::before {
+.sound-row + .sound-row::before {
   content: '';
   position: absolute;
   top: -1.5px;
@@ -217,9 +216,7 @@ body {
 .rows .row:hover::before,
 .rows .row:hover + .row::before,
 .sound-row:hover::before,
-.sound-row:hover + .sound-row::before,
-.quiet-row:hover::before,
-.quiet-row:hover + .quiet-row::before {
+.sound-row:hover + .sound-row::before {
   opacity: 0;
 }
 
@@ -531,8 +528,7 @@ body {
   background: var(--hover);
 }
 
-.sound-row + .sound-row::before,
-.quiet-row + .quiet-row::before {
+.sound-row + .sound-row::before {
   top: 0;
   left: 52px;
 }
@@ -606,50 +602,21 @@ body {
 
 /* ---- Quiet hours page ------------------------------------------------------------ */
 
-.quiet-list {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden auto;
-  scrollbar-width: thin;
-  transition: opacity 240ms var(--ease);
-}
-
-.quiet-list.muted {
-  opacity: 0.45;
-}
-
+/* A sound row whose times wrap onto a second line. */
 .quiet-row {
-  position: relative;
-  padding: 0 8px 0 10px;
-  border-radius: 14px;
-  transition: background-color 160ms var(--ease);
+  flex-wrap: wrap;
+  row-gap: 0;
 }
 
-.quiet-row:hover {
-  background: var(--hover);
-}
-
-.quiet-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 6px 0;
-}
-
-.quiet-row .avatar {
-  width: 32px;
-  height: 32px;
-  font-size: 14px;
-}
-
-.quiet-row .name {
-  font-size: 13.5px;
+/* Keeps the first line as tall as a sound row's, so it doesn't move while the times open. */
+.quiet-row .who {
+  min-height: 40px;
+  justify-content: center;
 }
 
 /* The times fold open under the name while quiet hours are on. */
 .quiet-detail {
+  flex-basis: 100%;
   display: grid;
   grid-template-rows: 0fr;
   transition: grid-template-rows 340ms var(--ease);
@@ -671,10 +638,12 @@ body {
 }
 
 .quiet-inner > :last-child {
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
 
+/* The gap above also leaves room for the focus ring, which the fold would clip. */
 .quiet-times {
+  margin-top: 6px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -704,14 +673,6 @@ body {
 
 .time:focus {
   box-shadow: 0 0 0 2px var(--focus);
-}
-
-.time::-webkit-datetime-edit-hour-field:focus,
-.time::-webkit-datetime-edit-minute-field:focus,
-.time::-webkit-datetime-edit-ampm-field:focus {
-  border-radius: 4px;
-  background: var(--accent-soft);
-  color: var(--on-card);
 }
 
 .time::-webkit-calendar-picker-indicator {
