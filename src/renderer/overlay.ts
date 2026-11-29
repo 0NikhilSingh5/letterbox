@@ -224,20 +224,15 @@
   // ---- What every account row ends with ---------------------------------------------
 
   /**
-   * The same columns at the end of every row, so the numbers line up: a count slot (badge,
-   * Closed tag or Open hint) and a check slot that is always there, ticked only on the
-   * account on screen.
+   * What every row ends with: the unread count, Closed tag or Open hint at the far right
+   * edge, with a check beside it for the account on screen. The counts line up in one column.
    */
   function trailing(account: UiAccount, where: 'manager' | 'switcher'): HTMLElement {
-    const box = el('span', 'trail');
-    // The count sits at the far right edge, with the check for the account on screen right
-    // beside it, so the counts still line up in one column.
     const count = el('span', 'count');
     if (account.id === state?.activeId) count.append(icon('check', 'check-slot'));
     if (account.open && account.unread > 0) count.append(el('span', 'badge', account.unread > 999 ? '999+' : String(account.unread)));
     else if (!account.open) count.append(where === 'manager' ? el('span', 'tag', 'Closed') : el('span', 'hint', 'Open'));
-    box.append(count);
-    return box;
+    return count;
   }
 
   function nameLine(account: UiAccount): HTMLSpanElement {

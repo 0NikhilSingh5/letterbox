@@ -139,9 +139,6 @@ body {
   padding-left: 0;
   padding-right: 0;
   opacity: 0;
-}
-
-.tab.leaving {
   pointer-events: none;
 }
 

@@ -171,8 +171,7 @@ button:focus-visible {
 }
 
 .marquee.rolling {
-  /* Beats the panels' own ellipsis rules while the name is moving. */
-  text-overflow: clip !important;
+  text-overflow: clip;
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
   mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
 }
