@@ -16,6 +16,7 @@ import * as path from 'node:path';
 import { Account, AccountManager, DEFAULT_SURFACE } from './accounts';
 import { appIconPath, trayIcon } from './assets';
 import { isGoogleOrigin } from './links';
+import { log } from './log';
 import { composeUrl, findMailto } from './mailto';
 import { MailNotifier } from './notifier';
 import { notify } from './notify';
@@ -498,7 +499,12 @@ function act(action: AccountAction): void {
       break;
     }
     case 'add-sound':
-      void addSounds(win).then(scheduleBroadcast);
+      void addSounds(win)
+        .catch((error: Error) => {
+          log(`could not add a sound: ${error.message}`);
+          notify("Couldn't add that sound", 'Letterbox could not copy it into the sounds folder.');
+        })
+        .finally(scheduleBroadcast);
       break;
     case 'open-sounds':
       openSoundsFolder();
