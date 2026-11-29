@@ -464,11 +464,6 @@ function act(action: AccountAction): void {
     case 'reload':
       accounts.find(action.id)?.webContents.reload();
       break;
-    case 'gmail-settings':
-      showWindow();
-      accounts.open(action.id, true);
-      accounts.find(action.id)?.openGmailSettings();
-      break;
     case 'add':
       showWindow();
       accounts.add();
@@ -557,7 +552,6 @@ function parseAction(raw: unknown): AccountAction | null {
   switch (a.type) {
     case 'open':
     case 'reload':
-    case 'gmail-settings':
       return isId(a.id) ? { type: a.type, id: a.id } : null;
     case 'notifications':
       return typeof a.enabled === 'boolean' ? { type: 'notifications', enabled: a.enabled } : null;

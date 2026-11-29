@@ -87,7 +87,6 @@ type AccountAction =
   | { type: 'pin'; id: string; pinned: boolean }
   | { type: 'rename'; id: string; label: string }
   | { type: 'reload'; id: string }
-  | { type: 'gmail-settings'; id: string }
   | { type: 'add' }
   | { type: 'start-at-login'; enabled: boolean }
   | { type: 'email-app' }

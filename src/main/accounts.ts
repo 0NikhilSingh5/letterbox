@@ -294,15 +294,6 @@ export class Account {
     store.save();
   }
 
-  /** Opens Gmail's General settings, where desktop notifications are switched on. */
-  openGmailSettings(): void {
-    if (this.onGmail()) {
-      this.webContents.executeJavaScript(`location.hash = '#settings/general'`).catch(() => {});
-    } else {
-      this.load(`${GMAIL_URL}#settings/general`);
-    }
-  }
-
   /** Opens Gmail's own compose box over whatever is on screen. */
   compose(): void {
     this.webContents

@@ -832,12 +832,6 @@
         closeMenu();
         startRename(id);
       }),
-      account.open && account.email
-        ? menuItem('bell', 'Gmail settings', () => {
-            closeAll();
-            api.act({ type: 'gmail-settings', id });
-          })
-        : null,
       account.open
         ? menuItem('reload', 'Reload', () => {
             closeAll();
