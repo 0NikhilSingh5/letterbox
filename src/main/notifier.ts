@@ -1,6 +1,7 @@
 import type { Account } from './accounts';
 import { log } from './log';
 import { notify } from './notify';
+import { isQuiet } from './quiet';
 import { DEFAULT_SOUND } from './sounds';
 import { store } from './store';
 
@@ -173,10 +174,11 @@ export class MailNotifier {
 
   private announce(account: Account, entries: FeedEntry[]): void {
     const off = store.data.appNotifications === false || account.stored.notify === false;
+    const quiet = !off && isQuiet(account.stored.quiet);
     // Like Gmail: no pop-up for the account you are already looking at.
-    const onScreen = !off && this.hooks.lookingAt(account);
-    log(`new mail for ${account.id}: ${entries.length}${off ? ', notifications off' : onScreen ? ', on screen so no pop-up' : ''}`);
-    if (off || onScreen) return;
+    const onScreen = !off && !quiet && this.hooks.lookingAt(account);
+    log(`new mail for ${account.id}: ${entries.length}${off ? ', notifications off' : quiet ? ', quiet hours' : onScreen ? ', on screen so no pop-up' : ''}`);
+    if (off || quiet || onScreen) return;
     const label = this.hooks.label(account);
     for (const entry of entries.slice(0, MAX_TOASTS)) this.toast(account, label, entry);
     if (entries.length > MAX_TOASTS) this.summary(account, label, entries.length - MAX_TOASTS);

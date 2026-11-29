@@ -22,6 +22,7 @@ import { MailNotifier } from './notifier';
 import { notify } from './notify';
 import { Overlay } from './overlay';
 import { applyWebPolicy } from './policy';
+import { isQuietHours, readQuiet } from './quiet';
 import { addSounds, DEFAULT_SOUND, isKnownSound, listSounds, openSoundsFolder, soundCue } from './sounds';
 import { store, StoredAccount, WindowState } from './store';
 import { restartToUpdate, startUpdates, updateReady } from './updates';
@@ -312,6 +313,7 @@ function uiAccount(stored: StoredAccount): UiAccount {
     pinned: !!stored.pinned,
     notify: stored.notify !== false,
     sound: stored.sound ?? DEFAULT_SOUND,
+    quiet: readQuiet(stored.quiet),
   };
 }
 
@@ -498,6 +500,14 @@ function act(action: AccountAction): void {
       playSound(action.sound);
       break;
     }
+    case 'account-quiet': {
+      const stored = accounts.storedFor(action.id);
+      if (!stored) break;
+      stored.quiet = action.quiet;
+      store.save();
+      scheduleBroadcast();
+      break;
+    }
     case 'add-sound':
       void addSounds(win)
         .catch((error: Error) => {
@@ -562,6 +572,8 @@ function parseAction(raw: unknown): AccountAction | null {
       return isId(a.id) && typeof a.enabled === 'boolean' ? { type: 'account-notify', id: a.id, enabled: a.enabled } : null;
     case 'account-sound':
       return isId(a.id) && isSoundId(a.sound) ? { type: 'account-sound', id: a.id, sound: a.sound } : null;
+    case 'account-quiet':
+      return isId(a.id) && isQuietHours(a.quiet) ? { type: 'account-quiet', id: a.id, quiet: readQuiet(a.quiet) } : null;
     case 'add-sound':
     case 'open-sounds':
       return { type: a.type };

@@ -600,6 +600,140 @@ body {
   border-radius: 999px;
 }
 
+/* ---- Quiet hours page ------------------------------------------------------------ */
+
+/* A sound row whose times wrap onto a second line. */
+.quiet-row {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+/* Keeps the first line as tall as a sound row's, so it doesn't move while the times open. */
+.quiet-row .who {
+  min-height: 40px;
+  justify-content: center;
+}
+
+/* The times fold open under the name while quiet hours are on. */
+.quiet-detail {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 340ms var(--ease);
+}
+
+.quiet-row.on .quiet-detail {
+  grid-template-rows: 1fr;
+}
+
+.quiet-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+  /* Lines up with the name: the 32px photo and the 10px gap. */
+  padding-left: 42px;
+}
+
+.quiet-inner > :last-child {
+  margin-bottom: 6px;
+}
+
+/* The gap above also leaves room for the focus ring, which the fold would clip. */
+.quiet-times {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--secondary);
+}
+
+.time {
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--chip);
+  color: var(--on-card);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  outline: none;
+  transition:
+    background-color 160ms var(--ease),
+    box-shadow 160ms var(--ease);
+}
+
+.time:hover {
+  background: var(--hover-strong);
+}
+
+.time:focus {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+.time::-webkit-calendar-picker-indicator {
+  margin-left: 2px;
+  opacity: 0.6;
+}
+
+/* A filter chip. When it's on, a check slides in before the words. */
+.quiet-chip {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    background-color 160ms var(--ease),
+    color 160ms var(--ease),
+    padding 260ms var(--ease),
+    transform 220ms var(--spring);
+}
+
+.quiet-chip:hover {
+  background: var(--hover-strong);
+}
+
+.quiet-chip:active {
+  transform: scale(0.95);
+}
+
+.quiet-chip .tick {
+  display: grid;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width 260ms var(--ease),
+    margin 260ms var(--ease),
+    opacity 160ms var(--ease);
+}
+
+.quiet-chip .tick svg {
+  width: 16px;
+  height: 16px;
+}
+
+.quiet-chip[aria-checked='true'] {
+  padding-left: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.quiet-chip[aria-checked='true'] .tick {
+  width: 16px;
+  margin-right: 4px;
+  opacity: 1;
+}
+
 /* ---- Quick list under the + button ------------------------------------------------ */
 
 /* Stands in for the + button while the overlay covers the bar, in its hover look. */

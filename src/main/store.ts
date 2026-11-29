@@ -19,6 +19,8 @@ export interface StoredAccount {
   notify?: boolean;
   /** Notification sound id. Missing means the default chime. */
   sound?: string;
+  /** Missing means off. */
+  quiet?: QuietHours;
 }
 
 export interface WindowState {

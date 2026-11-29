@@ -12,7 +12,7 @@
   /** How long the pointer can stray from the quick list before it closes. */
   const LEAVE_GRACE_MS = 120;
 
-  type Page = 'accounts' | 'notifications';
+  type Page = 'accounts' | 'notifications' | 'quiet';
 
   let state: UiState | null = null;
   let managerAnchor: Point = { x: 6, y: 40 };
@@ -178,6 +178,25 @@
     return el('span', on ? 'switch on' : 'switch');
   }
 
+  /** A switch on its own at the end of a row. It flips at once, then tells the app. */
+  function switchButton(on: boolean, label: string, onChange: (on: boolean) => void): HTMLButtonElement {
+    const button = el('button', 'switch-button');
+    button.type = 'button';
+    button.setAttribute('role', 'switch');
+    button.setAttribute('aria-checked', String(on));
+    button.setAttribute('aria-label', label);
+    const switchKnob = knob(on);
+    button.append(switchKnob);
+    button.addEventListener('click', () => {
+      const next = !switchKnob.classList.contains('on');
+      holdRedraws();
+      switchKnob.classList.toggle('on', next);
+      button.setAttribute('aria-checked', String(next));
+      onChange(next);
+    });
+    return button;
+  }
+
   function holdRedraws(): void {
     holdUntil = performance.now() + 380;
   }
@@ -242,6 +261,16 @@
     return name;
   }
 
+  /** The photo and name for a settings row, with the address under a name the user picked. */
+  function photoAndName(account: UiAccount): [HTMLElement, HTMLElement] {
+    const avatar = el('span', 'avatar');
+    lbFillAvatar(avatar, account);
+    const who = el('span', 'who');
+    who.append(nameLine(account));
+    if (account.email && account.label !== account.email) who.append(el('span', 'sub', account.email));
+    return [avatar, who];
+  }
+
   // ---- Accounts panel -------------------------------------------------------------
 
   function openManager(anchor: Point): void {
@@ -265,25 +294,40 @@
     hide(manager, settle);
   }
 
-  /** Slides between the accounts page and the notifications page. */
+  /** Slides from the accounts page to a settings page, or back. */
   function goTo(next: Page): void {
     if (page === next) return;
     closeMenu();
-    pageMotion = next === 'notifications' ? 'forward' : 'back';
+    pageMotion = next === 'accounts' ? 'back' : 'forward';
     page = next;
     managerKey = '';
     renderManager();
   }
 
+  /** The top of a settings page: a back button and the title. */
+  function pageHead(title: string): HTMLElement {
+    const head = el('div', 'page-head');
+    const back = el('button', 'back');
+    back.type = 'button';
+    back.title = 'Back';
+    back.setAttribute('aria-label', 'Back to accounts');
+    back.innerHTML = lbIcon('back');
+    back.addEventListener('click', () => goTo('accounts'));
+    head.append(back, el('div', 'manager-title', title));
+    return head;
+  }
+
   function renderManager(): void {
     if (!state) return;
     // The app sends state on every Gmail title change. Only redraw when the panel would differ.
-    const key = JSON.stringify([page, state.accounts, state.activeId, state.settings, state.theme]);
+    // The quiet hours page draws once when it opens, so no redraw cuts off a time being typed.
+    const key = page === 'quiet' ? page : JSON.stringify([page, state.accounts, state.activeId, state.settings, state.theme]);
     if (key === managerKey) return;
     managerKey = key;
 
     const content = el('div', 'page');
-    content.append(...(page === 'notifications' ? notificationsPage() : accountsPage()));
+    const pages: Record<Page, () => HTMLElement[]> = { accounts: accountsPage, notifications: notificationsPage, quiet: quietPage };
+    content.append(...pages[page]());
     const motion = pageMotion;
     pageMotion = null;
     if (motion) content.classList.add(motion === 'forward' ? 'page-forward' : 'page-back');
@@ -430,6 +474,17 @@
     notifications.append(icon('bell'), el('span', 'grow', 'Notifications'), el('span', 'value', settings.notifications ? 'On' : 'Off'), icon('chevron'));
     notifications.addEventListener('click', () => goTo('notifications'));
 
+    const quietCount = (state as UiState).accounts.filter((a) => a.email && a.quiet.on).length;
+    const quiet = el('button', 'setting');
+    quiet.type = 'button';
+    quiet.append(
+      icon('moon'),
+      el('span', 'grow', 'Quiet hours'),
+      el('span', 'value', quietCount ? `${quietCount} ${quietCount === 1 ? 'account' : 'accounts'}` : 'Off'),
+      icon('chevron'),
+    );
+    quiet.addEventListener('click', () => goTo('quiet'));
+
     const login = el('button', 'setting');
     login.type = 'button';
     login.setAttribute('role', 'switch');
@@ -449,7 +504,7 @@
       api.act({ type: 'start-at-login', enabled: next });
     });
 
-    const rows: HTMLElement[] = [theme, notifications, login];
+    const rows: HTMLElement[] = [theme, notifications, quiet, login];
     if (settings.installed) {
       const links = el('button', 'setting');
       links.type = 'button';
@@ -478,15 +533,6 @@
 
   function notificationsPage(): HTMLElement[] {
     const settings = (state as UiState).settings;
-
-    const head = el('div', 'page-head');
-    const back = el('button', 'back');
-    back.type = 'button';
-    back.title = 'Back';
-    back.setAttribute('aria-label', 'Back to accounts');
-    back.innerHTML = lbIcon('back');
-    back.addEventListener('click', () => goTo('accounts'));
-    head.append(back, el('div', 'manager-title', 'Notifications'));
 
     const list = el('div', 'sound-list');
     list.classList.toggle('muted', !settings.notifications);
@@ -521,19 +567,13 @@
     folder.append(icon('folder'), el('span', 'grow', 'Open sounds folder'));
     folder.addEventListener('click', () => api.act({ type: 'open-sounds' }));
 
-    return [head, master, help, el('div', 'sep'), el('div', 'section-label', 'Sound for each account'), list, el('div', 'sep'), add, folder];
+    return [pageHead('Notifications'), master, help, el('div', 'sep'), el('div', 'section-label', 'Sound for each account'), list, el('div', 'sep'), add, folder];
   }
 
   function soundRow(account: UiAccount): HTMLElement {
     const row = el('div', 'sound-row');
     row.dataset.id = account.id;
     row.classList.toggle('off', !account.notify);
-
-    const avatar = el('span', 'avatar');
-    lbFillAvatar(avatar, account);
-    const who = el('span', 'who');
-    who.append(nameLine(account));
-    if (account.email && account.label !== account.email) who.append(el('span', 'sub', account.email));
 
     const pick = el('button', 'sound-pick');
     pick.type = 'button';
@@ -546,23 +586,12 @@
       openSoundMenu(account.id, { x: r.right, y: r.bottom + 4 });
     });
 
-    const toggle = el('button', 'switch-button');
-    toggle.type = 'button';
-    toggle.setAttribute('role', 'switch');
-    toggle.setAttribute('aria-checked', String(account.notify));
-    toggle.setAttribute('aria-label', `Notifications for ${account.label}`);
-    const toggleKnob = knob(account.notify);
-    toggle.append(toggleKnob);
-    toggle.addEventListener('click', () => {
-      const next = !toggleKnob.classList.contains('on');
-      holdRedraws();
-      toggleKnob.classList.toggle('on', next);
-      toggle.setAttribute('aria-checked', String(next));
-      row.classList.toggle('off', !next);
-      api.act({ type: 'account-notify', id: account.id, enabled: next });
+    const toggle = switchButton(account.notify, `Notifications for ${account.label}`, (on) => {
+      row.classList.toggle('off', !on);
+      api.act({ type: 'account-notify', id: account.id, enabled: on });
     });
 
-    row.append(avatar, who, pick, toggle);
+    row.append(...photoAndName(account), pick, toggle);
     return row;
   }
 
@@ -591,6 +620,88 @@
     if (own.length) items.push(el('div', 'menu-sep'), ...own.map(item));
     items.push(el('div', 'menu-sep'), item({ id: 'none', name: 'None' }));
     showMenu(`sound:${accountId}`, items, anchor, true);
+  }
+
+  // ---- Quiet hours page -------------------------------------------------------------
+
+  function quietPage(): HTMLElement[] {
+    const help = el('p', 'help', 'No pop-ups or sounds from an account during its quiet hours, Chat included. Its mail still comes in.');
+    // The same list and rows as the sounds, with the times wrapping under each name.
+    const list = el('div', 'sound-list');
+    const accounts = (state as UiState).accounts.filter((a) => a.email);
+    if (accounts.length) list.append(...accounts.map(quietRow));
+    else list.append(el('p', 'help', 'Sign in to an account to give it quiet hours.'));
+    return [pageHead('Quiet hours'), help, list];
+  }
+
+  /** One account's quiet hours. Switching them on opens up the times below. */
+  function quietRow(account: UiAccount): HTMLElement {
+    const quiet = { ...account.quiet };
+    const save = () => api.act({ type: 'account-quiet', id: account.id, quiet });
+
+    const row = el('div', 'sound-row quiet-row');
+    row.classList.toggle('on', quiet.on);
+
+    const detail = el('div', 'quiet-detail');
+    // Folded away while off, so Tab skips the times too.
+    detail.inert = !quiet.on;
+    const toggle = switchButton(quiet.on, `Quiet hours for ${account.label}`, (on) => {
+      quiet.on = on;
+      row.classList.toggle('on', on);
+      detail.inert = !on;
+      save();
+    });
+
+    const times = el('div', 'quiet-times');
+    times.append(
+      el('span', '', 'From'),
+      timeField(quiet.from, `Quiet hours for ${account.label} start at`, (time) => {
+        quiet.from = time;
+        save();
+      }),
+      el('span', '', 'to'),
+      timeField(quiet.to, `Quiet hours for ${account.label} end at`, (time) => {
+        quiet.to = time;
+        save();
+      }),
+    );
+
+    const weekends = el('button', 'quiet-chip');
+    weekends.type = 'button';
+    weekends.setAttribute('role', 'checkbox');
+    weekends.setAttribute('aria-checked', String(quiet.weekends));
+    weekends.title = 'Quiet all day on Saturday and Sunday';
+    weekends.append(icon('check', 'tick'), el('span', '', 'All weekend'));
+    weekends.addEventListener('click', () => {
+      quiet.weekends = !quiet.weekends;
+      weekends.setAttribute('aria-checked', String(quiet.weekends));
+      save();
+    });
+
+    const inner = el('div', 'quiet-inner');
+    inner.append(times, weekends);
+    detail.append(inner);
+    row.append(...photoAndName(account), toggle, detail);
+    return row;
+  }
+
+  /** A time box that saves each whole time as soon as it's picked or typed. */
+  function timeField(value: string, label: string, onChange: (time: string) => void): HTMLInputElement {
+    const input = el('input', 'time');
+    input.type = 'time';
+    input.value = value;
+    input.setAttribute('aria-label', label);
+    let saved = value;
+    input.addEventListener('change', () => {
+      if (!input.value || input.value === saved) return;
+      saved = input.value;
+      onChange(saved);
+    });
+    // A half-cleared box goes back to the last whole time.
+    input.addEventListener('blur', () => {
+      if (!input.value) input.value = saved;
+    });
+    return input;
   }
 
   // ---- Quick list under the + button ------------------------------------------------
