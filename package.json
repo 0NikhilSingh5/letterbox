@@ -1,7 +1,7 @@
 {
   "name": "letterbox",
   "productName": "Letterbox",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Gmail on your Windows desktop. All your accounts, real-time notifications, and the Gmail you already know.",
   "main": "dist/main/main.js",
   "author": "Nikhil Singh",
