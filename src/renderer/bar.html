@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-mode="amoled">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://*.googleusercontent.com"
+    />
+    <title>Letterbox</title>
+    <script src="boot.js"></script>
+    <link rel="stylesheet" href="common.css" />
+    <link rel="stylesheet" href="bar.css" />
+  </head>
+  <body>
+    <header id="bar">
+      <button id="manage" class="icon-button" type="button" title="Accounts and settings" aria-label="Accounts and settings"></button>
+      <div id="tabs" role="tablist" aria-label="Accounts">
+        <div id="glide" aria-hidden="true"></div>
+        <div id="indicator" aria-hidden="true"></div>
+      </div>
+      <button id="add" class="icon-button" type="button" aria-label="Add another account or open one"></button>
+    </header>
+
+    <main id="empty" hidden>
+      <img class="empty-icon" src="icon.png" alt="" />
+      <h1 id="empty-title"></h1>
+      <p id="empty-text"></p>
+      <div id="empty-list"></div>
+      <button id="empty-add" class="pill-button" type="button">Add an account</button>
+    </main>
+
+    <script src="common.js"></script>
+    <script src="bar.js"></script>
+  </body>
+</html>

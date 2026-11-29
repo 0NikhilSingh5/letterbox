@@ -1,0 +1,903 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--on-card);
+  font-family: var(--font);
+  user-select: none;
+}
+
+/* The fade between accounts. Only covers the page, never the top bar. */
+#cover {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 40px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Dims the page only. The top bar and window buttons stay as they are, like a sheet on a Mac. */
+#scrim {
+  position: fixed;
+  inset: 40px 0 0;
+  background: var(--scrim);
+  opacity: 0;
+  transition: opacity 240ms var(--ease);
+}
+
+#scrim.open {
+  opacity: 1;
+}
+
+/* ---- Panels ---------------------------------------------------------------- */
+
+.popover {
+  position: fixed;
+  background: var(--card);
+  color: var(--on-card);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transform: translateY(-8px) scale(0.96);
+  transform-origin: top left;
+  transition:
+    opacity 200ms var(--ease),
+    transform 380ms var(--ease);
+}
+
+.popover.open {
+  opacity: 1;
+  transform: none;
+}
+
+.popover.closing {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  transition-duration: 140ms;
+  transition-timing-function: ease-in;
+}
+
+#manager {
+  width: 368px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  /* Clips the page sliding in and the height change between pages. */
+  overflow: hidden;
+}
+
+/* One page of the panel: accounts, or notifications. */
+.page {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.page-forward {
+  animation: page-in-forward 360ms var(--ease) both;
+}
+
+.page-back {
+  animation: page-in-back 360ms var(--ease) both;
+}
+
+@keyframes page-in-forward {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes page-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 8px 2px;
+}
+
+.back {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--on-card);
+  transition:
+    background-color 160ms var(--ease),
+    transform 220ms var(--spring);
+}
+
+.back:hover {
+  background: var(--hover);
+}
+
+.back:active {
+  transform: scale(0.9);
+}
+
+.back svg {
+  width: 20px;
+  height: 20px;
+}
+
+.manager-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 8px 12px 10px;
+}
+
+.manager-title {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.manager-count {
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.rows {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.rows .glide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 14px;
+  background: var(--hover);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 260ms var(--ease),
+    width 260ms var(--ease),
+    height 260ms var(--ease),
+    opacity 160ms ease;
+}
+
+.rows .glide.on {
+  opacity: 1;
+}
+
+.row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px 8px 10px;
+  border-radius: 14px;
+  outline: none;
+  transition: transform 220ms var(--spring);
+}
+
+.row:active {
+  transform: scale(0.985);
+}
+
+/* A faint line between accounts, starting after the photo and fading out at both ends. */
+.rows .row + .row::before {
+  content: '';
+  position: absolute;
+  top: -1.5px;
+  left: 58px;
+  right: 12px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--hairline) 16%, var(--hairline) 84%, transparent);
+  pointer-events: none;
+  transition: opacity 160ms var(--ease);
+}
+
+/* The hover highlight already separates the row under the pointer. */
+.rows .row:hover::before,
+.rows .row:hover + .row::before {
+  opacity: 0;
+}
+
+.row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.row .avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+
+.row.closed .avatar {
+  opacity: 0.7;
+  filter: grayscale(0.4);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.name .text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pin-mark {
+  flex: none;
+  display: grid;
+  color: var(--accent);
+}
+
+.pin-mark svg {
+  width: 13px;
+  height: 13px;
+}
+
+.sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--secondary);
+}
+
+.row.closed .name {
+  color: var(--secondary);
+}
+
+/* Fixed columns at the end of each row, so counts line up whether or not the row has a check. */
+.trail {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.count {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 56px;
+  transition: opacity 160ms var(--ease);
+}
+
+.check-slot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+}
+
+.check-slot svg {
+  width: 18px;
+  height: 18px;
+}
+
+.tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+/* The ⋯ button takes no room at rest. On hover it shows at the right edge, in the count's place,
+   the same way a tab's close button takes the place of its unread count. */
+.more {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 50%;
+  color: var(--secondary);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 160ms var(--ease),
+    background-color 160ms;
+}
+
+.row:hover .more,
+.row.menu-open .more,
+.more:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.row:hover .count,
+.row.menu-open .count {
+  opacity: 0;
+}
+
+.more:hover {
+  background: var(--hover-strong);
+}
+
+.rename {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1.5px solid var(--focus);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--on-card);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  outline: none;
+}
+
+.add-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 2px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  transition:
+    background-color 160ms var(--ease),
+    transform 220ms var(--spring);
+}
+
+.add-row:hover {
+  background: var(--accent-soft);
+}
+
+.add-row:active {
+  transform: scale(0.985);
+}
+
+.add-row .plus {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+}
+
+.sep {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--hairline);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 10px 6px 12px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  text-align: left;
+  transition: background-color 160ms var(--ease);
+}
+
+.setting:hover {
+  background: var(--hover);
+}
+
+.setting[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.setting .icon {
+  display: grid;
+  color: var(--secondary);
+}
+
+.setting .icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.setting .grow {
+  flex: 1;
+}
+
+.setting .value {
+  font-size: 12.5px;
+  color: var(--secondary);
+}
+
+/* A round toggle that slides with a little spring. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--switch-off);
+  transition: background-color 240ms var(--ease);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 320ms var(--spring);
+}
+
+.switch.on {
+  background: var(--accent-strong);
+}
+
+.switch.on::after {
+  transform: translateX(16px);
+}
+
+/* ---- Notifications page --------------------------------------------------------- */
+
+.help {
+  margin: 0 12px 6px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--secondary);
+}
+
+.section-label {
+  padding: 6px 12px 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--secondary);
+}
+
+.sound-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  transition: opacity 240ms var(--ease);
+}
+
+/* Off for every account: still shown, just quieter. */
+.sound-list.muted {
+  opacity: 0.45;
+}
+
+.sound-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 14px;
+  transition:
+    background-color 160ms var(--ease),
+    opacity 200ms var(--ease);
+}
+
+.sound-row:hover {
+  background: var(--hover);
+}
+
+.sound-row + .sound-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 52px;
+  right: 12px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--hairline) 16%, var(--hairline) 84%, transparent);
+  pointer-events: none;
+}
+
+.sound-row:hover::before,
+.sound-row:hover + .sound-row::before {
+  opacity: 0;
+}
+
+.sound-row .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+
+.sound-row.off .avatar,
+.sound-row.off .who,
+.sound-row.off .sound-pick {
+  opacity: 0.55;
+}
+
+.sound-row .name {
+  font-size: 13.5px;
+}
+
+.sound-pick {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 116px;
+  height: 28px;
+  padding: 0 6px 0 12px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--on-card);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    background-color 160ms var(--ease),
+    transform 220ms var(--spring),
+    opacity 200ms var(--ease);
+}
+
+.sound-pick:hover {
+  background: var(--hover-strong);
+}
+
+.sound-pick:active {
+  transform: scale(0.95);
+}
+
+.sound-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sound-pick .caret {
+  display: grid;
+  color: var(--secondary);
+}
+
+.sound-pick .caret svg {
+  width: 16px;
+  height: 16px;
+}
+
+.switch-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 4px 2px;
+  border-radius: 999px;
+}
+
+/* ---- Quick list under the + button ------------------------------------------------ */
+
+/* Stands in for the + button while the overlay covers the bar, in its hover look. */
+.hotspot {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--on-surface-variant);
+  transition:
+    background-color 160ms var(--ease),
+    transform 220ms var(--spring);
+}
+
+.hotspot:active {
+  transform: scale(0.9);
+  background: var(--pressed);
+}
+
+.hotspot svg {
+  width: 20px;
+  height: 20px;
+}
+
+.switcher {
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  overflow: hidden;
+}
+
+.switcher .row {
+  min-height: 46px;
+  gap: 10px;
+  padding: 6px 6px 6px 8px;
+  border-radius: 12px;
+}
+
+.switcher .rows .glide {
+  border-radius: 12px;
+}
+
+.switcher .row .avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+}
+
+.switcher .rows .row + .row::before {
+  left: 48px;
+  right: 10px;
+}
+
+.switcher .name {
+  font-size: 13.5px;
+}
+
+.switcher .count {
+  min-width: 40px;
+}
+
+.switcher .add-row {
+  min-height: 46px;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  font-size: 13.5px;
+}
+
+.switcher .add-row .plus {
+  width: 30px;
+  height: 30px;
+}
+
+/* ---- Menu ------------------------------------------------------------------ */
+
+.menu {
+  min-width: 228px;
+  padding: 6px;
+  border-radius: 16px;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 10px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  text-align: left;
+  color: var(--on-card);
+  transition: background-color 120ms var(--ease);
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover);
+  box-shadow: none;
+}
+
+.menu-item svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--secondary);
+}
+
+.menu-item.danger,
+.menu-item.danger svg {
+  color: var(--danger);
+}
+
+/* The tick column in a choice list, kept even when empty so names line up. */
+.menu-item .mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+
+.menu-item .mark svg {
+  color: var(--accent);
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--hairline);
+}
+
+/* ---- Confirmation ------------------------------------------------------------ */
+
+.alert {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 348px;
+  padding: 24px 24px 18px;
+  border-radius: 24px;
+  background: var(--card);
+  color: var(--on-card);
+  box-shadow: var(--shadow);
+  outline: none;
+  opacity: 0;
+  transform: translate(-50%, -46%) scale(0.92);
+  transition:
+    opacity 220ms var(--ease),
+    transform 420ms var(--spring);
+}
+
+.alert.open {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+.alert.closing {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.96);
+  transition-duration: 140ms;
+  transition-timing-function: ease-in;
+}
+
+.alert h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.alert p {
+  margin: 0 0 22px;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--secondary);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.button {
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  transition:
+    background-color 160ms var(--ease),
+    filter 160ms,
+    transform 220ms var(--spring);
+}
+
+.button:active {
+  transform: scale(0.95);
+}
+
+.button.quiet {
+  color: var(--accent);
+}
+
+.button.quiet:hover {
+  background: var(--accent-soft);
+}
+
+.button.primary {
+  background: var(--accent-strong);
+  color: var(--on-accent);
+}
+
+.button.danger {
+  background: var(--danger-strong);
+  color: #ffffff;
+}
+
+.button.primary:hover,
+.button.danger:hover {
+  filter: brightness(1.07);
+}
+
+/* ---- Theme picker ---------------------------------------------------------- */
+
+.setting.static:hover {
+  background: none;
+}
+
+/* A segmented control: the lighter thumb slides with a little spring to the picked option. */
+.segmented {
+  position: relative;
+  flex: none;
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--chip);
+}
+
+.segmented .thumb {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow:
+    0 1px 4px rgb(0 0 0 / 0.25),
+    0 0 0 1px var(--card-border);
+  transition:
+    transform 340ms var(--spring),
+    width 340ms var(--ease);
+}
+
+.segmented button {
+  position: relative;
+  z-index: 1;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: color 200ms var(--ease);
+}
+
+.segmented button[aria-checked='true'] {
+  color: var(--on-card);
+}
+
+.segmented button:hover:not([aria-checked='true']) {
+  color: var(--on-card);
+}
+
+/* Lists only ever scroll up and down. A long name never pushes them sideways: it is cut
+   with an ellipsis and glides to show the rest (see lbMarquee). */
+.rows,
+.sound-list {
+  overflow-x: hidden;
+}

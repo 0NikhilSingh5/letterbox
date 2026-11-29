@@ -1,0 +1,413 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--on-surface);
+  font-family: var(--font);
+  user-select: none;
+  transition: background-color 240ms var(--ease);
+}
+
+#bar {
+  position: relative;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 6px;
+  /* Stay clear of the window's minimise, maximise and close buttons. */
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 8px);
+  -webkit-app-region: drag;
+}
+
+.icon-button {
+  -webkit-app-region: no-drag;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--on-surface-variant);
+  transition:
+    background-color 160ms var(--ease),
+    transform 220ms var(--spring);
+}
+
+.icon-button:hover {
+  background: var(--hover);
+}
+
+.icon-button:active {
+  transform: scale(0.9);
+  background: var(--pressed);
+}
+
+/* ---- Tabs ---------------------------------------------------------------- */
+
+#tabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 40px;
+}
+
+#indicator,
+#glide {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 32px;
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+/* The selected tab's pill. Its position is animated from bar.ts so it can follow tabs
+   that are still growing or shrinking. */
+#indicator {
+  background: var(--selected);
+  opacity: 0;
+  transition:
+    opacity 200ms var(--ease),
+    background-color 240ms var(--ease);
+}
+
+#indicator.on {
+  opacity: 1;
+}
+
+/* The soft hover highlight that glides between tabs with the pointer. */
+#glide {
+  background: var(--hover);
+  opacity: 0;
+  transition:
+    transform 280ms var(--ease),
+    width 280ms var(--ease),
+    opacity 180ms ease;
+}
+
+#glide.on {
+  opacity: 1;
+}
+
+/* A tab mirrors itself: the photo on the left and the close button on the right are the
+   same 24px circle, each 4px in from the pill's edge. Text ends 12px in. */
+.tab {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 46px;
+  max-width: 240px;
+  height: 32px;
+  padding: 0 12px 0 4px;
+  border-radius: 16px;
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  outline: none;
+  -webkit-app-region: no-drag;
+  transition:
+    color 220ms var(--ease),
+    max-width 300ms var(--ease),
+    min-width 300ms var(--ease),
+    padding 300ms var(--ease),
+    opacity 220ms var(--ease);
+}
+
+.tab.active {
+  color: var(--on-selected);
+}
+
+.tab:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.tab.entering,
+.tab.leaving {
+  max-width: 0;
+  min-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  opacity: 0;
+}
+
+.tab.leaving {
+  pointer-events: none;
+}
+
+.tab .label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The unread count is a 20px pill, 6px from the top, bottom and right edge. */
+.tab.has-badge {
+  padding-right: 6px;
+}
+
+.tab .badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  line-height: 20px;
+  /* Every digit the same width, so counts sit centred and line up from tab to tab. */
+  font-variant-numeric: tabular-nums;
+  transition: opacity 160ms var(--ease);
+}
+
+/* Pinned tabs end in a pin, in the same 24px circle as the photo. */
+.tab.pinned {
+  padding-right: 4px;
+}
+
+.pin {
+  display: none;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+  transition:
+    opacity 160ms var(--ease),
+    transform 300ms var(--ease);
+}
+
+.tab.active .pin {
+  color: inherit;
+}
+
+.pin svg {
+  width: 14px;
+  height: 14px;
+}
+
+.tab.pinned .pin {
+  display: grid;
+}
+
+/* The close button floats in the end circle and takes no space until it shows, so tabs
+   never shift when the mouse moves over them. Pointed at, it turns into a red circle,
+   like a window's close light. */
+.close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  /* The button stays 24px so it is easy to hit. What you see is the small circle below. */
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: inherit;
+  opacity: 0;
+  transform: scale(0.4);
+  pointer-events: none;
+  transition:
+    opacity 160ms var(--ease),
+    transform 300ms var(--spring),
+    color 160ms;
+}
+
+/* A small red circle, the size of a window's close light, centred in the button. */
+.close::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #dc3d38, #f47b6b);
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 140ms var(--ease),
+    transform 260ms var(--spring);
+}
+
+.close svg {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+}
+
+.tab:hover .close,
+.close:focus-visible {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.close:hover {
+  color: #1f1f1f;
+}
+
+.close:hover::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.close:active {
+  transform: scale(0.85);
+}
+
+/* On hover the close button takes the place of the unread count or the pin. */
+.tab:not(.pinned):hover .badge {
+  opacity: 0;
+}
+
+.tab.pinned:hover .pin {
+  opacity: 0;
+  transform: scale(0.4) rotate(-25deg);
+}
+
+/* With nothing at the end, the close button sits over the end of the name, which fades out under it. */
+.tab:not(.pinned):not(.has-badge):hover .label {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent calc(100% - 6px));
+  mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent calc(100% - 6px));
+}
+
+.rename {
+  -webkit-app-region: no-drag;
+  width: 140px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1.5px solid var(--focus);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--on-surface);
+  font: inherit;
+  outline: none;
+}
+
+/* ---- Nothing open ---------------------------------------------------------- */
+
+#empty {
+  position: absolute;
+  inset: 40px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  animation: rise 520ms var(--ease) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+.empty-icon {
+  width: 76px;
+  height: 76px;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 10px 24px rgb(26 115 232 / 0.3));
+}
+
+#empty h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+#empty p {
+  margin: 0 0 8px;
+  max-width: 380px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--secondary);
+}
+
+#empty-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(360px, 100%);
+}
+
+.empty-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 14px 0 10px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  text-align: left;
+  transition:
+    transform 260ms var(--spring),
+    box-shadow 260ms var(--ease);
+}
+
+.empty-account:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px -10px rgb(0 0 0 / 0.25);
+}
+
+.empty-account:active {
+  transform: scale(0.98);
+}
+
+.empty-account .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+
+.empty-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.empty-go {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.pill-button {
+  margin-top: 6px;
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--accent-strong);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 500;
+  transition:
+    transform 220ms var(--spring),
+    filter 160ms;
+}
+
+.pill-button:hover {
+  filter: brightness(1.06);
+}
+
+.pill-button:active {
+  transform: scale(0.96);
+}

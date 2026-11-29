@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-mode="amoled">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://*.googleusercontent.com"
+    />
+    <title>Letterbox overlay</title>
+    <script src="boot.js"></script>
+    <link rel="stylesheet" href="common.css" />
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body>
+    <div id="cover"></div>
+    <div id="scrim" hidden></div>
+    <section id="manager" class="popover" role="dialog" aria-label="Accounts and settings" hidden></section>
+    <div id="menu" class="popover menu" role="menu" hidden></div>
+    <div id="dialog" class="alert" role="alertdialog" aria-modal="true" hidden></div>
+    <script src="common.js"></script>
+    <script src="overlay.js"></script>
+  </body>
+</html>

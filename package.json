@@ -1,0 +1,70 @@
+{
+  "name": "letterbox",
+  "productName": "Letterbox",
+  "version": "0.1.0",
+  "description": "Gmail on your Windows desktop. All your accounts, real-time notifications, and the Gmail you already know.",
+  "main": "dist/main/main.js",
+  "author": "Nikhil Singh",
+  "license": "MIT",
+  "private": true,
+  "homepage": "https://github.com/0NikhilSingh5/letterbox",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0NikhilSingh5/letterbox.git"
+  },
+  "bugs": {
+    "url": "https://github.com/0NikhilSingh5/letterbox/issues"
+  },
+  "scripts": {
+    "build": "tsc -p . && node scripts/copy-static.mjs",
+    "check": "tsc -p . --noEmit",
+    "start": "npm run build && electron .",
+    "icons": "node scripts/icons.mjs",
+    "dist": "npm run build && electron-builder --win"
+  },
+  "build": {
+    "appId": "app.letterbox.desktop",
+    "productName": "Letterbox",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "assets/icons/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Letterbox",
+      "artifactName": "Letterbox-Setup-${version}.${ext}",
+      "include": "build/installer.nsh"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "0NikhilSingh5",
+      "repo": "letterbox",
+      "releaseType": "release"
+    }
+  },
+  "devDependencies": {
+    "@fontsource/google-sans": "^5.3.2",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^22.20.7",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}
