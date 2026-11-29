@@ -156,7 +156,8 @@ body {
   flex-direction: column;
   gap: 2px;
   min-height: 0;
-  overflow-y: auto;
+  /* Up and down only. A long name never pushes the list sideways, it rolls (see lbMarquee). */
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
@@ -198,7 +199,8 @@ body {
 }
 
 /* A faint line between accounts, starting after the photo and fading out at both ends. */
-.rows .row + .row::before {
+.rows .row + .row::before,
+.sound-row + .sound-row::before {
   content: '';
   position: absolute;
   top: -1.5px;
@@ -212,7 +214,9 @@ body {
 
 /* The hover highlight already separates the row under the pointer. */
 .rows .row:hover::before,
-.rows .row:hover + .row::before {
+.rows .row:hover + .row::before,
+.sound-row:hover::before,
+.sound-row:hover + .sound-row::before {
   opacity: 0;
 }
 
@@ -248,12 +252,6 @@ body {
   font-weight: 500;
 }
 
-.name .text {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .pin-mark {
   flex: none;
   display: grid;
@@ -277,15 +275,9 @@ body {
   color: var(--secondary);
 }
 
-/* Fixed columns at the end of each row, so counts line up whether or not the row has a check. */
-.trail {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
+/* The end of each row. The fixed width keeps every count in one column. */
 .count {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -509,7 +501,7 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-width: thin;
   transition: opacity 240ms var(--ease);
 }
@@ -537,19 +529,8 @@ body {
 }
 
 .sound-row + .sound-row::before {
-  content: '';
-  position: absolute;
   top: 0;
   left: 52px;
-  right: 12px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--hairline) 16%, var(--hairline) 84%, transparent);
-  pointer-events: none;
-}
-
-.sound-row:hover::before,
-.sound-row:hover + .sound-row::before {
-  opacity: 0;
 }
 
 .sound-row .avatar {
@@ -893,11 +874,4 @@ body {
 
 .segmented button:hover:not([aria-checked='true']) {
   color: var(--on-card);
-}
-
-/* Lists only ever scroll up and down. A long name never pushes them sideways: it is cut
-   with an ellipsis and glides to show the rest (see lbMarquee). */
-.rows,
-.sound-list {
-  overflow-x: hidden;
 }

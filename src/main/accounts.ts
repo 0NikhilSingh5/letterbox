@@ -49,14 +49,6 @@ function prepareSession(ses: Session, getWindow: () => BrowserWindow): void {
   handleDownloads(ses, getWindow);
 }
 
-/** Converts a computed CSS colour to #rrggbb. Returns null for anything see-through. */
-function toHex(color: string): string | null {
-  if (/^#[0-9a-f]{6}$/i.test(color)) return color.toLowerCase();
-  const m = color.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?\s*\)$/);
-  if (!m || (m[4] !== undefined && Number(m[4]) < 1)) return null;
-  return `#${[m[1], m[2], m[3]].map((v) => Math.min(255, Number(v)).toString(16).padStart(2, '0')).join('')}`;
-}
-
 export interface AccountHooks {
   window(): BrowserWindow;
   changed(): void;
@@ -283,11 +275,11 @@ export class Account {
     this.hooks.changed();
   }
 
+  /** Takes only an opaque rgb() colour, as the preload sends, which Electron and CSS both accept as it is. */
   applySurface(color: unknown): void {
-    const hex = typeof color === 'string' ? toHex(color) : null;
-    if (!hex || hex === this.surface) return;
-    this.surface = hex;
-    this.view.setBackgroundColor(hex);
+    if (typeof color !== 'string' || !/^rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)$/.test(color) || color === this.surface) return;
+    this.surface = color;
+    this.view.setBackgroundColor(color);
     this.hooks.changed();
   }
 
@@ -300,15 +292,6 @@ export class Account {
     this.webContents.setZoomLevel(clamped);
     this.stored.zoom = clamped === 0 ? undefined : clamped;
     store.save();
-  }
-
-  /** Opens Gmail's General settings, where desktop notifications are switched on. */
-  openGmailSettings(): void {
-    if (this.onGmail()) {
-      this.webContents.executeJavaScript(`location.hash = '#settings/general'`).catch(() => {});
-    } else {
-      this.load(`${GMAIL_URL}#settings/general`);
-    }
   }
 
   /** Opens Gmail's own compose box over whatever is on screen. */
@@ -543,14 +526,7 @@ export class AccountManager {
   }
 
   private load(stored: StoredAccount): Account {
-    const account = new Account(stored, {
-      window: () => this.win,
-      changed: () => this.hooks.changed(),
-      input: (event, input, from) => this.hooks.input(event, input, from),
-      openMailto: (url, from) => this.hooks.openMailto(url, from),
-      unreadChanged: (from, count, previous) => this.hooks.unreadChanged(from, count, previous),
-      signedIn: (from) => this.hooks.signedIn(from),
-    });
+    const account = new Account(stored, { ...this.hooks, window: () => this.win });
     this.loaded.set(stored.id, account);
     account.view.setVisible(false);
     this.win.contentView.addChildView(account.view);
@@ -560,6 +536,12 @@ export class AccountManager {
 
   private unload(account: Account): void {
     if (this.loaded.get(account.id) !== account) return;
+    // A quick click can bring a closing tab back on screen before its fade ends. Move off it.
+    if (this.activeId === account.id) {
+      const next = this.neighbour(account.id);
+      if (next) this.switchTo(next.id);
+      else this.activeId = null;
+    }
     this.loaded.delete(account.id);
     this.win.contentView.removeChildView(account.view);
     account.destroy();

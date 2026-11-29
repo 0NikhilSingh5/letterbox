@@ -4,10 +4,10 @@ import { appIconPath } from './assets';
 // Electron drops click handlers on notifications that get garbage collected, so hold on to them.
 const live = new Set<Notification>();
 
-/** Shows one of the app's own notifications. Gmail's mail notifications don't go through here. */
-export function notify(title: string, body: string, onClick?: () => void): void {
+/** Shows one of the app's own notifications. extra can give it a toastXml layout or silence it. */
+export function notify(title: string, body: string, onClick?: () => void, extra?: Electron.NotificationConstructorOptions): void {
   if (!Notification.isSupported()) return;
-  const notification = new Notification({ title, body, icon: appIconPath(128) });
+  const notification = new Notification({ title, body, icon: appIconPath(128), ...extra });
   live.add(notification);
   const release = () => live.delete(notification);
   notification.on('click', () => {

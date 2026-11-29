@@ -18,8 +18,6 @@ export function updateReady(): string | null {
  */
 export function startUpdates(onReady: () => void): void {
   if (!app.isPackaged) return;
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('error', (error) => log(`update check failed: ${error.message}`));
   autoUpdater.on('update-downloaded', (info) => {
     readyVersion = info.version;

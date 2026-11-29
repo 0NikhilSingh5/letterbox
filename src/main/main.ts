@@ -16,7 +16,8 @@ import * as path from 'node:path';
 import { Account, AccountManager, DEFAULT_SURFACE } from './accounts';
 import { appIconPath, trayIcon } from './assets';
 import { isGoogleOrigin } from './links';
-import { composeUrl, findMailto, registerMailtoHandler } from './mailto';
+import { log } from './log';
+import { composeUrl, findMailto } from './mailto';
 import { MailNotifier } from './notifier';
 import { notify } from './notify';
 import { Overlay } from './overlay';
@@ -49,13 +50,10 @@ let accounts: AccountManager;
 let overlay: Overlay;
 let notifier: MailNotifier;
 let tray: Tray | null = null;
-/** The sound list reads a folder, and state goes out on every Gmail title change, so keep it a few seconds. */
-let soundsCache: { list: UiSound[]; at: number } | null = null;
 let quitting = false;
 let shownOnce = false;
 let trayHasUnread: boolean | null = null;
 let trayMenuKey = '';
-let themeKey = '';
 let broadcastTimer: NodeJS.Timeout | null = null;
 /** Recently closed tabs, newest last, for Ctrl+Shift+T. */
 const recentlyClosed: string[] = [];
@@ -128,10 +126,8 @@ function start(): void {
     accounts.restore();
     createTray();
     registerIpc();
-    nativeTheme.on('updated', scheduleBroadcast);
 
     if (app.isPackaged && !store.data.loginItemSet) setLaunchAtLogin(true);
-    registerMailtoHandler();
     startUpdates(() => {
       trayMenuKey = '';
       updateTray();
@@ -161,11 +157,11 @@ function createWindow(): BrowserWindow {
     show: false,
     title: 'Letterbox',
     icon: appIconPath(),
-    backgroundColor: theme.surface,
+    backgroundColor: SURFACES[theme],
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: theme.surface,
-      symbolColor: theme.mode === 'light' ? SYMBOLS_LIGHT : SYMBOLS_DARK,
+      color: SURFACES[theme],
+      symbolColor: theme === 'light' ? SYMBOLS_LIGHT : SYMBOLS_DARK,
       height: BAR_HEIGHT,
     },
     webPreferences: {
@@ -180,7 +176,7 @@ function createWindow(): BrowserWindow {
   });
 
   // The theme goes in the address so the page paints in the right colours from the first frame.
-  void window.loadFile(path.join(__dirname, '../renderer/bar.html'), { query: { mode: theme.mode } });
+  void window.loadFile(path.join(__dirname, '../renderer/bar.html'), { query: { mode: theme } });
   window.on('page-title-updated', (event) => event.preventDefault());
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   window.webContents.on('before-input-event', (event, input) => handleShortcut(event, input));
@@ -260,15 +256,17 @@ function showTrayHintOnce(): void {
 // ---------------------------------------------------------------------------
 // Theme and the state both pages draw from
 
-const THEMES: Record<ThemeChoice, UiTheme> = {
-  amoled: { mode: 'amoled', surface: '#000000' },
-  dark: { mode: 'dark', surface: '#1f1f1f' },
-  light: { mode: 'light', surface: DEFAULT_SURFACE },
+/** The colour behind the bar in each theme. common.css has the same ones. */
+const SURFACES: Record<ThemeChoice, string> = {
+  amoled: '#000000',
+  dark: '#1f1f1f',
+  light: DEFAULT_SURFACE,
 };
 
 /** The app's chosen look. The bar keeps it whatever theme Gmail uses inside. */
-function currentTheme(): UiTheme {
-  return THEMES[store.data.theme] ?? THEMES.amoled;
+function currentTheme(): ThemeChoice {
+  const theme = store.data.theme;
+  return theme === 'dark' || theme === 'light' ? theme : 'amoled';
 }
 
 /**
@@ -276,17 +274,17 @@ function currentTheme(): UiTheme {
  * right-click menus match the app.
  */
 function applyNativeTheme(): void {
-  nativeTheme.themeSource = currentTheme().mode === 'light' ? 'light' : 'dark';
+  nativeTheme.themeSource = currentTheme() === 'light' ? 'light' : 'dark';
 }
 
-function applyTheme(theme: UiTheme): void {
-  const key = `${theme.surface}|${theme.mode}`;
-  if (key === themeKey) return;
-  themeKey = key;
-  win.setBackgroundColor(theme.surface);
+/** Recolours the window behind the bar, and its window buttons, after the theme changes. */
+function applyTheme(): void {
+  const theme = currentTheme();
+  applyNativeTheme();
+  win.setBackgroundColor(SURFACES[theme]);
   win.setTitleBarOverlay({
-    color: theme.surface,
-    symbolColor: theme.mode === 'light' ? SYMBOLS_LIGHT : SYMBOLS_DARK,
+    color: SURFACES[theme],
+    symbolColor: theme === 'light' ? SYMBOLS_LIGHT : SYMBOLS_DARK,
     height: BAR_HEIGHT,
   });
 }
@@ -317,11 +315,6 @@ function uiAccount(stored: StoredAccount): UiAccount {
   };
 }
 
-function sounds(): UiSound[] {
-  if (!soundsCache || Date.now() - soundsCache.at > 5_000) soundsCache = { list: listSounds(), at: Date.now() };
-  return soundsCache.list;
-}
-
 /** Plays a sound through the bar page, which stays loaded even while the window is hidden. */
 function playSound(id: string): void {
   const cue = soundCue(id);
@@ -330,18 +323,15 @@ function playSound(id: string): void {
 
 function broadcast(): void {
   if (win.isDestroyed()) return;
-  const theme = currentTheme();
-  applyTheme(theme);
   const state: UiState = {
     accounts: accounts.ordered().map(uiAccount),
     activeId: accounts.active?.id ?? null,
-    theme,
+    theme: currentTheme(),
     settings: {
       startAtLogin: launchesAtLogin(),
       installed: app.isPackaged,
       notifications: store.data.appNotifications !== false,
-      sounds: sounds(),
-      theme: theme.mode,
+      sounds: listSounds(),
     },
   };
   win.webContents.send('ui:state', state);
@@ -472,11 +462,6 @@ function act(action: AccountAction): void {
     case 'reload':
       accounts.find(action.id)?.webContents.reload();
       break;
-    case 'gmail-settings':
-      showWindow();
-      accounts.open(action.id, true);
-      accounts.find(action.id)?.openGmailSettings();
-      break;
     case 'add':
       showWindow();
       accounts.add();
@@ -513,14 +498,13 @@ function act(action: AccountAction): void {
       playSound(action.sound);
       break;
     }
-    case 'preview-sound':
-      if (isKnownSound(action.sound)) playSound(action.sound);
-      break;
     case 'add-sound':
-      void addSounds(win).then(() => {
-        soundsCache = null;
-        scheduleBroadcast();
-      });
+      void addSounds(win)
+        .catch((error: Error) => {
+          log(`could not add a sound: ${error.message}`);
+          notify("Couldn't add that sound", 'Letterbox could not copy it into the sounds folder.');
+        })
+        .finally(scheduleBroadcast);
       break;
     case 'open-sounds':
       openSoundsFolder();
@@ -528,7 +512,7 @@ function act(action: AccountAction): void {
     case 'theme':
       store.data.theme = action.theme;
       store.save();
-      applyNativeTheme();
+      applyTheme();
       scheduleBroadcast();
       break;
   }
@@ -571,7 +555,6 @@ function parseAction(raw: unknown): AccountAction | null {
   switch (a.type) {
     case 'open':
     case 'reload':
-    case 'gmail-settings':
       return isId(a.id) ? { type: a.type, id: a.id } : null;
     case 'notifications':
       return typeof a.enabled === 'boolean' ? { type: 'notifications', enabled: a.enabled } : null;
@@ -579,8 +562,6 @@ function parseAction(raw: unknown): AccountAction | null {
       return isId(a.id) && typeof a.enabled === 'boolean' ? { type: 'account-notify', id: a.id, enabled: a.enabled } : null;
     case 'account-sound':
       return isId(a.id) && isSoundId(a.sound) ? { type: 'account-sound', id: a.id, sound: a.sound } : null;
-    case 'preview-sound':
-      return isSoundId(a.sound) ? { type: 'preview-sound', sound: a.sound } : null;
     case 'add-sound':
     case 'open-sounds':
       return { type: a.type };
@@ -687,9 +668,6 @@ function registerIpc(): void {
     if (!fromOverlay(event)) return;
     overlay.markReady();
     broadcast();
-  });
-  ipcMain.on('ui:switch', (event, id: unknown) => {
-    if (fromUi(event) && isId(id)) accounts.switchTo(id, true);
   });
   ipcMain.on('ui:act', (event, raw: unknown) => {
     if (!fromUi(event)) return;

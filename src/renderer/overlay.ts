@@ -2,7 +2,6 @@
 // the quick account list under the + button, and the fade between accounts.
 (() => {
   const api = window.letterboxOverlay;
-  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const cover = byId<HTMLDivElement>('cover');
   const scrim = byId<HTMLDivElement>('scrim');
   const manager = byId<HTMLElement>('manager');
@@ -54,7 +53,7 @@
 
   api.onState((next) => {
     state = next;
-    lbApplyTheme(next.theme);
+    document.documentElement.dataset.mode = next.theme;
     redraw();
   });
 
@@ -125,13 +124,6 @@
 
   // ---- Small helpers -------------------------------------------------------------
 
-  function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text?: string): HTMLElementTagNameMap[K] {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  }
-
   function icon(name: string, className = 'icon'): HTMLSpanElement {
     const span = el('span', className);
     span.innerHTML = lbIcon(name);
@@ -158,10 +150,7 @@
     }
     layer.classList.remove('open');
     layer.classList.add('closing');
-    let finished = false;
     const finish = () => {
-      if (finished) return;
-      finished = true;
       // It may have been opened again while it was closing.
       if (layer.classList.contains('closing')) {
         layer.hidden = true;
@@ -170,10 +159,7 @@
       done?.();
     };
     if (lbReducedMotion.matches) finish();
-    else {
-      layer.addEventListener('transitionend', finish, { once: true });
-      setTimeout(finish, 240);
-    }
+    else void lbAfterTransition(layer, 240).then(finish);
   }
 
   /** Tells the app when nothing is left on screen, so the overlay can step aside. */
@@ -218,14 +204,7 @@
     }
     cover.style.transition = `opacity ${ms}ms ${easing}`;
     cover.style.opacity = String(to);
-    let fired = false;
-    const finish = () => {
-      if (fired) return;
-      fired = true;
-      done();
-    };
-    cover.addEventListener('transitionend', finish, { once: true });
-    setTimeout(finish, ms + 60);
+    void lbAfterTransition(cover, ms + 60).then(done);
   }
 
   function coverPage(color: string, top: number): void {
@@ -245,20 +224,15 @@
   // ---- What every account row ends with ---------------------------------------------
 
   /**
-   * The same columns at the end of every row, so the numbers line up: a count slot (badge,
-   * Closed tag or Open hint) and a check slot that is always there, ticked only on the
-   * account on screen.
+   * What every row ends with: the unread count, Closed tag or Open hint at the far right
+   * edge, with a check beside it for the account on screen. The counts line up in one column.
    */
   function trailing(account: UiAccount, where: 'manager' | 'switcher'): HTMLElement {
-    const box = el('span', 'trail');
-    // The count sits at the far right edge, with the check for the account on screen right
-    // beside it, so the counts still line up in one column.
     const count = el('span', 'count');
     if (account.id === state?.activeId) count.append(icon('check', 'check-slot'));
     if (account.open && account.unread > 0) count.append(el('span', 'badge', account.unread > 999 ? '999+' : String(account.unread)));
     else if (!account.open) count.append(where === 'manager' ? el('span', 'tag', 'Closed') : el('span', 'hint', 'Open'));
-    box.append(count);
-    return box;
+    return count;
   }
 
   function nameLine(account: UiAccount): HTMLSpanElement {
@@ -304,7 +278,7 @@
   function renderManager(): void {
     if (!state) return;
     // The app sends state on every Gmail title change. Only redraw when the panel would differ.
-    const key = JSON.stringify([page, state.accounts, state.activeId, state.settings, state.theme.mode]);
+    const key = JSON.stringify([page, state.accounts, state.activeId, state.settings, state.theme]);
     if (key === managerKey) return;
     managerKey = key;
 
@@ -330,14 +304,10 @@
     void manager.offsetHeight;
     manager.style.transition = 'height 340ms var(--ease)';
     manager.style.height = `${to}px`;
-    const done = (event?: TransitionEvent) => {
-      if (event && (event.target !== manager || event.propertyName !== 'height')) return;
-      manager.removeEventListener('transitionend', done);
+    void lbAfterTransition(manager, 420, 'height').then(() => {
       manager.style.height = '';
       manager.style.transition = '';
-    };
-    manager.addEventListener('transitionend', done);
-    setTimeout(() => done(), 420);
+    });
   }
 
   function accountsPage(): HTMLElement[] {
@@ -411,8 +381,7 @@
 
   function choose(account: UiAccount): void {
     closeAll();
-    if (account.open) api.switchTo(account.id);
-    else api.act({ type: 'open', id: account.id });
+    api.act({ type: 'open', id: account.id });
   }
 
   function settingRows(): HTMLElement[] {
@@ -442,7 +411,7 @@
       const option = el('button', '', label);
       option.type = 'button';
       option.setAttribute('role', 'radio');
-      option.setAttribute('aria-checked', String(settings.theme === value));
+      option.setAttribute('aria-checked', String(state?.theme === value));
       option.addEventListener('click', () => {
         if (option.getAttribute('aria-checked') === 'true') return;
         holdRedraws();
@@ -664,7 +633,7 @@
 
   function renderSwitcher(): void {
     if (!state) return;
-    const key = JSON.stringify([state.accounts, state.activeId, state.theme.mode]);
+    const key = JSON.stringify([state.accounts, state.activeId, state.theme]);
     if (key === switcherKey) return;
     switcherKey = key;
 
@@ -702,8 +671,7 @@
 
     const pick = () => {
       closeSwitcher();
-      if (account.open) api.switchTo(account.id);
-      else api.act({ type: 'open', id: account.id });
+      api.act({ type: 'open', id: account.id });
     };
     row.addEventListener('click', pick);
     row.addEventListener('keydown', (event) => {
@@ -810,14 +778,8 @@
     manager.querySelector(`.row[data-id="${id}"]`)?.classList.add('menu-open');
 
     const items: (HTMLElement | null)[] = [
-      account.open && account.id !== state?.activeId
-        ? menuItem('open', 'Switch to this account', () => {
-            closeAll();
-            api.switchTo(id);
-          })
-        : null,
-      !account.open
-        ? menuItem('open', 'Open tab', () => {
+      account.id !== state?.activeId
+        ? menuItem('open', account.open ? 'Switch to this account' : 'Open tab', () => {
             closeAll();
             api.act({ type: 'open', id });
           })
@@ -832,12 +794,6 @@
         closeMenu();
         startRename(id);
       }),
-      account.open && account.email
-        ? menuItem('bell', 'Gmail settings', () => {
-            closeAll();
-            api.act({ type: 'gmail-settings', id });
-          })
-        : null,
       account.open
         ? menuItem('reload', 'Reload', () => {
             closeAll();

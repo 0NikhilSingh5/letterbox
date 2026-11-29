@@ -52,6 +52,7 @@
 
 :root[data-mode='dark'],
 :root[data-mode='amoled'] {
+  --surface: #1f1f1f;
   --on-surface: #e3e3e3;
   --on-surface-variant: #c4c7c5;
   --secondary: #a8abaf;
@@ -170,8 +171,7 @@ button:focus-visible {
 }
 
 .marquee.rolling {
-  /* Beats the panels' own ellipsis rules while the name is moving. */
-  text-overflow: clip !important;
+  text-overflow: clip;
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
   mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
 }

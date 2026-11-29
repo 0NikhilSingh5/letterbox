@@ -1,5 +1,5 @@
 // Runs alongside every Gmail page. Nothing is exposed to the page itself.
-import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import { contextBridge, ipcRenderer } from 'electron';
 
 const CHANNEL = '__letterbox';
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
@@ -30,7 +30,7 @@ if (location.hostname === 'mail.google.com' || location.hostname === 'chat.googl
   try {
     contextBridge.executeInMainWorld({ func: hookNotifications, args: [CHANNEL] });
   } catch {
-    webFrame.executeJavaScript(`(${hookNotifications.toString()})(${JSON.stringify(CHANNEL)})`).catch(() => {});
+    // Without the hook, clicking one of Gmail's own pop-ups just doesn't bring the app forward.
   }
 }
 

@@ -35,11 +35,6 @@ interface SoundCue {
 /** The app's own look. The top bar and panels follow it whatever theme Gmail uses inside. */
 type ThemeChoice = 'amoled' | 'dark' | 'light';
 
-interface UiTheme {
-  mode: ThemeChoice;
-  surface: string;
-}
-
 interface UiSettings {
   startAtLogin: boolean;
   /** Running from the installer, so start-at-login and email links are available. */
@@ -47,14 +42,13 @@ interface UiSettings {
   /** The app's own new-mail pop-ups. While on, Gmail's own pop-ups are muted. */
   notifications: boolean;
   sounds: UiSound[];
-  theme: ThemeChoice;
 }
 
 interface UiState {
   /** Every account, pinned ones first, the rest in the order they were added. */
   accounts: UiAccount[];
   activeId: string | null;
-  theme: UiTheme;
+  theme: ThemeChoice;
   settings: UiSettings;
 }
 
@@ -87,7 +81,6 @@ type AccountAction =
   | { type: 'pin'; id: string; pinned: boolean }
   | { type: 'rename'; id: string; label: string }
   | { type: 'reload'; id: string }
-  | { type: 'gmail-settings'; id: string }
   | { type: 'add' }
   | { type: 'start-at-login'; enabled: boolean }
   | { type: 'email-app' }
@@ -95,7 +88,6 @@ type AccountAction =
   | { type: 'notifications'; enabled: boolean }
   | { type: 'account-notify'; id: string; enabled: boolean }
   | { type: 'account-sound'; id: string; sound: string }
-  | { type: 'preview-sound'; sound: string }
   | { type: 'add-sound' }
   | { type: 'open-sounds' }
   | { type: 'theme'; theme: ThemeChoice };
@@ -109,7 +101,6 @@ interface BadgeImages {
 interface LetterboxBarApi {
   onState(callback: (state: UiState) => void): void;
   onSound(callback: (cue: SoundCue) => void): void;
-  switchTo(id: string): void;
   act(action: AccountAction): void;
   openManager(anchor: Point): void;
   openMenu(id: string, anchor: Point): void;
@@ -122,7 +113,6 @@ interface LetterboxBarApi {
 interface LetterboxOverlayApi {
   onState(callback: (state: UiState) => void): void;
   onCommand(callback: (command: OverlayCommand) => void): void;
-  switchTo(id: string): void;
   act(action: AccountAction): void;
   covered(): void;
   revealed(): void;

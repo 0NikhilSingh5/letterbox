@@ -36,8 +36,6 @@ export interface Config {
   /** Set once the login item has been written, so a choice made in Task Manager is never overwritten. */
   loginItemSet: boolean;
   trayHintShown: boolean;
-  /** The exe path the mailto handler was last registered for. */
-  mailtoRegisteredFor?: string;
   /** The app's own new-mail pop-ups with sounds. While on, Gmail's own pop-ups are muted. */
   appNotifications: boolean;
   theme: ThemeChoice;

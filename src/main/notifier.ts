@@ -1,7 +1,6 @@
-import { Notification } from 'electron';
 import type { Account } from './accounts';
-import { appIconPath } from './assets';
 import { log } from './log';
+import { notify } from './notify';
 import { DEFAULT_SOUND } from './sounds';
 import { store } from './store';
 
@@ -81,7 +80,6 @@ export interface NotifierHooks {
  */
 export class MailNotifier {
   private readonly watch = new Map<string, WatchState>();
-  private readonly live = new Set<Notification>();
 
   constructor(private readonly hooks: NotifierHooks) {
     // A safety net in case a count change is ever missed.
@@ -204,7 +202,6 @@ export class MailNotifier {
 
   /** A Windows notification with the account named underneath, and no sound of its own. */
   private show(title: string, body: string, lines: string[], account: string, onClick: () => void): void {
-    if (!Notification.isSupported()) return;
     const text = lines
       .filter(Boolean)
       .map((line, i) => `<text${i < 2 ? ' hint-maxLines="1"' : ''}>${escapeXml(line)}</text>`)
@@ -212,15 +209,6 @@ export class MailNotifier {
     const toastXml =
       `<toast activationType="foreground"><visual><binding template="ToastGeneric">${text}` +
       `<text placement="attribution">${escapeXml(account)}</text></binding></visual><audio silent="true"/></toast>`;
-    const notification = new Notification({ title, body, silent: true, icon: appIconPath(128), toastXml });
-    this.live.add(notification);
-    const release = () => this.live.delete(notification);
-    notification.on('click', () => {
-      release();
-      onClick();
-    });
-    notification.on('close', release);
-    notification.on('failed', release);
-    notification.show();
+    notify(title, body, onClick, { silent: true, toastXml });
   }
 }
