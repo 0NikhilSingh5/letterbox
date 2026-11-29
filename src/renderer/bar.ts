@@ -15,7 +15,6 @@
   const tabs = new Map<string, HTMLElement>();
 
   let state: UiState | null = null;
-  let renamingId: string | null = null;
   let badgeTotal = -1;
   let painted = false;
   let indicatorFrame = 0;
@@ -123,11 +122,9 @@
     close.innerHTML = lbIcon('close');
     tab.append(avatar, label, badge, pin, close);
 
-    tab.addEventListener('click', () => {
-      if (renamingId !== id) api.switchTo(id);
-    });
+    tab.addEventListener('click', () => api.switchTo(id));
     tab.addEventListener('keydown', (event) => {
-      if ((event.key === 'Enter' || event.key === ' ') && renamingId !== id) api.switchTo(id);
+      if (event.key === 'Enter' || event.key === ' ') api.switchTo(id);
     });
     // Middle click closes, like a browser tab.
     tab.addEventListener('mousedown', (event) => {
@@ -135,9 +132,6 @@
     });
     tab.addEventListener('auxclick', (event) => {
       if (event.button === 1) api.act({ type: 'close', id });
-    });
-    tab.addEventListener('dblclick', (event) => {
-      if (!(event.target as Element).closest('.close')) startRename(id);
     });
     tab.addEventListener('contextmenu', (event) => {
       event.preventDefault();
@@ -147,7 +141,6 @@
       event.stopPropagation();
       api.act({ type: 'close', id });
     });
-    close.addEventListener('dblclick', (event) => event.stopPropagation());
     return tab;
   }
 
@@ -162,8 +155,7 @@
     tab.title = parts.join(' · ') + (index < 9 ? `  (Ctrl+${index + 1})` : '');
 
     lbFillAvatar(tab.querySelector('.avatar') as HTMLElement, account);
-    const label = tab.querySelector('.label');
-    if (label && renamingId !== account.id) label.textContent = account.label;
+    (tab.querySelector('.label') as HTMLElement).textContent = account.label;
     const badge = tab.querySelector('.badge') as HTMLElement;
     badge.hidden = account.unread === 0;
     badge.textContent = account.unread > 999 ? '999+' : String(account.unread);
@@ -246,45 +238,6 @@
         return button;
       }),
     );
-  }
-
-  function startRename(id: string): void {
-    const tab = tabs.get(id);
-    const label = tab?.querySelector('.label');
-    if (!tab || !label || renamingId) return;
-    renamingId = id;
-
-    const input = document.createElement('input');
-    input.className = 'rename';
-    input.value = label.textContent ?? '';
-    input.maxLength = 40;
-    input.spellcheck = false;
-    input.setAttribute('aria-label', 'Account name');
-    label.replaceWith(input);
-    input.focus();
-    input.select();
-
-    let done = false;
-    const finish = (save: boolean) => {
-      if (done) return;
-      done = true;
-      renamingId = null;
-      const account = state?.accounts.find((a) => a.id === id);
-      const span = document.createElement('span');
-      span.className = 'label';
-      span.textContent = save ? input.value.trim() || account?.email || account?.label || '' : (account?.label ?? '');
-      input.replaceWith(span);
-      if (save) api.act({ type: 'rename', id, label: input.value });
-      placeIndicator(true);
-    };
-    input.addEventListener('keydown', (event) => {
-      event.stopPropagation();
-      if (event.key === 'Enter') finish(true);
-      else if (event.key === 'Escape') finish(false);
-    });
-    input.addEventListener('blur', () => finish(true));
-    input.addEventListener('click', (event) => event.stopPropagation());
-    input.addEventListener('dblclick', (event) => event.stopPropagation());
   }
 
   /** Renders the red unread badge for the taskbar button at 1x and 2x. */
