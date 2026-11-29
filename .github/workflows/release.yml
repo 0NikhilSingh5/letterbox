@@ -12,14 +12,20 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Make the release up front, as a draft. Left to electron-builder, its parallel uploads
+      # can each create one, and the files end up split across two releases.
+      - run: node scripts/release-notes.mjs $env:TAG > notes.md
+      - run: gh release create $env:TAG --draft --title "Letterbox $env:TAG" --notes-file notes.md
       - run: npx electron-builder --win --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: gh release edit $env:TAG --draft=false --latest
