@@ -1,10 +1,3 @@
-import { app } from 'electron';
-import { execFile } from 'node:child_process';
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
-import { store } from './store';
-
 export function findMailto(argv: string[]): string | null {
   return argv.find((arg) => /^mailto:/i.test(arg)) ?? null;
 }
@@ -40,54 +33,4 @@ export function composeUrl(mailto: string): string {
   }
   if (recipients.length) params.set('to', recipients.join(','));
   return `https://mail.google.com/mail/u/0/?${params}`;
-}
-
-/**
- * Lists the app under Settings > Default apps so it can open mailto: links.
- * Only for the installed app, and only when its location changed since last time.
- */
-export function registerMailtoHandler(): void {
-  if (process.platform !== 'win32' || !app.isPackaged) return;
-  const exe = process.execPath;
-  if (store.data.mailtoRegisteredFor === exe) return;
-
-  const quote = (value: string) => value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-  const reg = [
-    'Windows Registry Editor Version 5.00',
-    '',
-    '[HKEY_CURRENT_USER\\Software\\Classes\\Letterbox.mailto]',
-    '@="Letterbox email link"',
-    '',
-    '[HKEY_CURRENT_USER\\Software\\Classes\\Letterbox.mailto\\DefaultIcon]',
-    `@="${quote(`${exe},0`)}"`,
-    '',
-    '[HKEY_CURRENT_USER\\Software\\Classes\\Letterbox.mailto\\shell\\open\\command]',
-    `@="${quote(`"${exe}" "%1"`)}"`,
-    '',
-    '[HKEY_CURRENT_USER\\Software\\Clients\\Mail\\Letterbox]',
-    '@="Letterbox"',
-    '',
-    '[HKEY_CURRENT_USER\\Software\\Clients\\Mail\\Letterbox\\Capabilities]',
-    '"ApplicationName"="Letterbox"',
-    '"ApplicationDescription"="Gmail on your desktop"',
-    '',
-    '[HKEY_CURRENT_USER\\Software\\Clients\\Mail\\Letterbox\\Capabilities\\URLAssociations]',
-    '"mailto"="Letterbox.mailto"',
-    '',
-    '[HKEY_CURRENT_USER\\Software\\RegisteredApplications]',
-    `"Letterbox"="${quote('Software\\Clients\\Mail\\Letterbox\\Capabilities')}"`,
-    '',
-  ].join('\r\n');
-
-  const file = path.join(os.tmpdir(), `letterbox-mailto-${process.pid}.reg`);
-  fs.writeFileSync(file, `﻿${reg}`, 'utf16le');
-  execFile('reg', ['import', file], (error) => {
-    fs.rm(file, { force: true }, () => {});
-    if (error) {
-      console.error('Could not register as an email app:', error);
-      return;
-    }
-    store.data.mailtoRegisteredFor = exe;
-    store.save();
-  });
 }

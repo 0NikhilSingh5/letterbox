@@ -16,7 +16,7 @@ import * as path from 'node:path';
 import { Account, AccountManager, DEFAULT_SURFACE } from './accounts';
 import { appIconPath, trayIcon } from './assets';
 import { isGoogleOrigin } from './links';
-import { composeUrl, findMailto, registerMailtoHandler } from './mailto';
+import { composeUrl, findMailto } from './mailto';
 import { MailNotifier } from './notifier';
 import { notify } from './notify';
 import { Overlay } from './overlay';
@@ -128,7 +128,6 @@ function start(): void {
     registerIpc();
 
     if (app.isPackaged && !store.data.loginItemSet) setLaunchAtLogin(true);
-    registerMailtoHandler();
     startUpdates(() => {
       trayMenuKey = '';
       updateTray();
