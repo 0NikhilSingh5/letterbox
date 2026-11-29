@@ -275,9 +275,9 @@ export class Account {
     this.hooks.changed();
   }
 
-  /** An opaque rgb() colour from the preload, which Electron and CSS both take as it is. */
+  /** Takes only an opaque rgb() colour, as the preload sends, which Electron and CSS both accept as it is. */
   applySurface(color: unknown): void {
-    if (typeof color !== 'string' || color === this.surface) return;
+    if (typeof color !== 'string' || !/^rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)$/.test(color) || color === this.surface) return;
     this.surface = color;
     this.view.setBackgroundColor(color);
     this.hooks.changed();
