@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 · 30 November 2026
+
+Quiet hours.
+
+- Quiet hours for each account, under Settings. No pop-ups or sounds from that account at the times you pick, Chat included
+- Each account keeps its own times. All weekend keeps it quiet on Saturday and Sunday too
+
 ## 0.2.0 · 30 November 2026
 
 Fixes and clean-ups.
