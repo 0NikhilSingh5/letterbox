@@ -68,12 +68,6 @@ function lbFillAvatar(el: HTMLElement, account: { email: string | null; avatar: 
   el.replaceChildren(img);
 }
 
-function lbApplyTheme(theme: UiTheme): void {
-  const root = document.documentElement;
-  root.dataset.mode = theme.mode;
-  root.style.setProperty('--surface', theme.surface);
-}
-
 const lbReducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const LB_MARQUEE_WAIT = 10_000;

@@ -54,7 +54,7 @@
 
   api.onState((next) => {
     state = next;
-    lbApplyTheme(next.theme);
+    document.documentElement.dataset.mode = next.theme;
     redraw();
   });
 
@@ -304,7 +304,7 @@
   function renderManager(): void {
     if (!state) return;
     // The app sends state on every Gmail title change. Only redraw when the panel would differ.
-    const key = JSON.stringify([page, state.accounts, state.activeId, state.settings, state.theme.mode]);
+    const key = JSON.stringify([page, state.accounts, state.activeId, state.settings, state.theme]);
     if (key === managerKey) return;
     managerKey = key;
 
@@ -441,7 +441,7 @@
       const option = el('button', '', label);
       option.type = 'button';
       option.setAttribute('role', 'radio');
-      option.setAttribute('aria-checked', String(settings.theme === value));
+      option.setAttribute('aria-checked', String(state?.theme === value));
       option.addEventListener('click', () => {
         if (option.getAttribute('aria-checked') === 'true') return;
         holdRedraws();
@@ -663,7 +663,7 @@
 
   function renderSwitcher(): void {
     if (!state) return;
-    const key = JSON.stringify([state.accounts, state.activeId, state.theme.mode]);
+    const key = JSON.stringify([state.accounts, state.activeId, state.theme]);
     if (key === switcherKey) return;
     switcherKey = key;
 

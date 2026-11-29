@@ -53,7 +53,6 @@ let quitting = false;
 let shownOnce = false;
 let trayHasUnread: boolean | null = null;
 let trayMenuKey = '';
-let themeKey = '';
 let broadcastTimer: NodeJS.Timeout | null = null;
 /** Recently closed tabs, newest last, for Ctrl+Shift+T. */
 const recentlyClosed: string[] = [];
@@ -157,11 +156,11 @@ function createWindow(): BrowserWindow {
     show: false,
     title: 'Letterbox',
     icon: appIconPath(),
-    backgroundColor: theme.surface,
+    backgroundColor: SURFACES[theme],
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: theme.surface,
-      symbolColor: theme.mode === 'light' ? SYMBOLS_LIGHT : SYMBOLS_DARK,
+      color: SURFACES[theme],
+      symbolColor: theme === 'light' ? SYMBOLS_LIGHT : SYMBOLS_DARK,
       height: BAR_HEIGHT,
     },
     webPreferences: {
@@ -176,7 +175,7 @@ function createWindow(): BrowserWindow {
   });
 
   // The theme goes in the address so the page paints in the right colours from the first frame.
-  void window.loadFile(path.join(__dirname, '../renderer/bar.html'), { query: { mode: theme.mode } });
+  void window.loadFile(path.join(__dirname, '../renderer/bar.html'), { query: { mode: theme } });
   window.on('page-title-updated', (event) => event.preventDefault());
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   window.webContents.on('before-input-event', (event, input) => handleShortcut(event, input));
@@ -256,15 +255,17 @@ function showTrayHintOnce(): void {
 // ---------------------------------------------------------------------------
 // Theme and the state both pages draw from
 
-const THEMES: Record<ThemeChoice, UiTheme> = {
-  amoled: { mode: 'amoled', surface: '#000000' },
-  dark: { mode: 'dark', surface: '#1f1f1f' },
-  light: { mode: 'light', surface: DEFAULT_SURFACE },
+/** The colour behind the bar in each theme. common.css has the same ones. */
+const SURFACES: Record<ThemeChoice, string> = {
+  amoled: '#000000',
+  dark: '#1f1f1f',
+  light: DEFAULT_SURFACE,
 };
 
 /** The app's chosen look. The bar keeps it whatever theme Gmail uses inside. */
-function currentTheme(): UiTheme {
-  return THEMES[store.data.theme] ?? THEMES.amoled;
+function currentTheme(): ThemeChoice {
+  const theme = store.data.theme;
+  return theme === 'dark' || theme === 'light' ? theme : 'amoled';
 }
 
 /**
@@ -272,17 +273,17 @@ function currentTheme(): UiTheme {
  * right-click menus match the app.
  */
 function applyNativeTheme(): void {
-  nativeTheme.themeSource = currentTheme().mode === 'light' ? 'light' : 'dark';
+  nativeTheme.themeSource = currentTheme() === 'light' ? 'light' : 'dark';
 }
 
-function applyTheme(theme: UiTheme): void {
-  const key = `${theme.surface}|${theme.mode}`;
-  if (key === themeKey) return;
-  themeKey = key;
-  win.setBackgroundColor(theme.surface);
+/** Recolours the window behind the bar, and its window buttons, after the theme changes. */
+function applyTheme(): void {
+  const theme = currentTheme();
+  applyNativeTheme();
+  win.setBackgroundColor(SURFACES[theme]);
   win.setTitleBarOverlay({
-    color: theme.surface,
-    symbolColor: theme.mode === 'light' ? SYMBOLS_LIGHT : SYMBOLS_DARK,
+    color: SURFACES[theme],
+    symbolColor: theme === 'light' ? SYMBOLS_LIGHT : SYMBOLS_DARK,
     height: BAR_HEIGHT,
   });
 }
@@ -321,18 +322,15 @@ function playSound(id: string): void {
 
 function broadcast(): void {
   if (win.isDestroyed()) return;
-  const theme = currentTheme();
-  applyTheme(theme);
   const state: UiState = {
     accounts: accounts.ordered().map(uiAccount),
     activeId: accounts.active?.id ?? null,
-    theme,
+    theme: currentTheme(),
     settings: {
       startAtLogin: launchesAtLogin(),
       installed: app.isPackaged,
       notifications: store.data.appNotifications !== false,
       sounds: listSounds(),
-      theme: theme.mode,
     },
   };
   win.webContents.send('ui:state', state);
@@ -508,7 +506,7 @@ function act(action: AccountAction): void {
     case 'theme':
       store.data.theme = action.theme;
       store.save();
-      applyNativeTheme();
+      applyTheme();
       scheduleBroadcast();
       break;
   }

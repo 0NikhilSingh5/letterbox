@@ -64,7 +64,7 @@
 
   function render(): void {
     if (!state) return;
-    lbApplyTheme(state.theme);
+    document.documentElement.dataset.mode = state.theme;
     const open = state.accounts.filter((a) => a.open);
     const openIds = new Set(open.map((a) => a.id));
 

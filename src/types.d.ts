@@ -35,11 +35,6 @@ interface SoundCue {
 /** The app's own look. The top bar and panels follow it whatever theme Gmail uses inside. */
 type ThemeChoice = 'amoled' | 'dark' | 'light';
 
-interface UiTheme {
-  mode: ThemeChoice;
-  surface: string;
-}
-
 interface UiSettings {
   startAtLogin: boolean;
   /** Running from the installer, so start-at-login and email links are available. */
@@ -47,14 +42,13 @@ interface UiSettings {
   /** The app's own new-mail pop-ups. While on, Gmail's own pop-ups are muted. */
   notifications: boolean;
   sounds: UiSound[];
-  theme: ThemeChoice;
 }
 
 interface UiState {
   /** Every account, pinned ones first, the rest in the order they were added. */
   accounts: UiAccount[];
   activeId: string | null;
-  theme: UiTheme;
+  theme: ThemeChoice;
   settings: UiSettings;
 }
 
