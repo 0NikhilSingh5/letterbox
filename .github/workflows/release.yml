@@ -24,8 +24,13 @@ jobs:
       - run: npm ci
       - run: npm run build
       # Make the release up front, as a draft. Left to electron-builder, its parallel uploads
-      # can each create one, and the files end up split across two releases.
-      - run: node scripts/release-notes.mjs $env:TAG > notes.md
-      - run: gh release create $env:TAG --draft --title "Letterbox $env:TAG" --notes-file notes.md
+      # can each create one, and the files end up split across two releases. GitHub writes the
+      # notes from the merged pull requests, under how to install.
+      - run: gh release create $env:TAG --draft --title "Letterbox $env:TAG" --generate-notes --notes $env:INSTALL
+        env:
+          INSTALL: |
+            **Download** the Letterbox-Setup installer below. It installs for your Windows user in a few seconds, no admin rights needed. Windows may say the app is unrecognised because it isn't code-signed yet. Click **More info**, then **Run anyway**.
+
+            Already installed? Letterbox updates itself.
       - run: npx electron-builder --win --publish always
       - run: gh release edit $env:TAG --draft=false --latest
