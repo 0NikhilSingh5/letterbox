@@ -19,6 +19,7 @@ Letterbox runs the real Gmail, so it looks and works exactly like Gmail in Chrom
 - Close, pin and rename tabs. Closing a tab never signs you out, and pinned tabs ask before closing
 - Hover + to jump to any account, open or closed
 - New-mail pop-ups for every open tab, even with the window closed, with a different sound for each account. Bring your own sound files too
+- Quiet hours for each account, so a work account can stay silent in the evenings and at weekends
 - AMOLED black, dark and light themes
 - Comes back exactly as you left it: same tabs, same account, same Gmail view
 - Unread count on the taskbar and in the tray
@@ -40,7 +41,7 @@ Download the **Letterbox-Setup** installer from the [latest release](https://git
 
 Windows may say the app is unrecognised, because it isn't code-signed yet. Click **More info**, then **Run anyway**.
 
-Notifications work straight away, no Gmail setting needed. Pick a sound for each account under **Accounts and settings → Notifications**. To use your own sounds, choose **Add a sound** there, or drop files into the sounds folder it opens.
+Notifications work straight away, no Gmail setting needed. Pick a sound for each account under **Accounts and settings → Notifications**. To use your own sounds, choose **Add a sound** there, or drop files into the sounds folder it opens. Quiet hours for each account are under **Accounts and settings → Quiet hours**.
 
 ## Shortcuts
 

@@ -18,6 +18,16 @@ interface UiAccount {
   notify: boolean;
   /** Sound id, see UiSound. */
   sound: string;
+  quiet: QuietHours;
+}
+
+/** Times an account makes no pop-ups or sounds. Times are "HH:MM" on a 24-hour clock. */
+interface QuietHours {
+  on: boolean;
+  from: string;
+  to: string;
+  /** Quiet all day on Saturday and Sunday as well. */
+  weekends: boolean;
 }
 
 interface UiSound {
@@ -88,6 +98,7 @@ type AccountAction =
   | { type: 'notifications'; enabled: boolean }
   | { type: 'account-notify'; id: string; enabled: boolean }
   | { type: 'account-sound'; id: string; sound: string }
+  | { type: 'account-quiet'; id: string; quiet: QuietHours }
   | { type: 'add-sound' }
   | { type: 'open-sounds' }
   | { type: 'theme'; theme: ThemeChoice };

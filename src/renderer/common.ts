@@ -37,6 +37,7 @@ const LB_ICONS: Record<string, string> = {
   person: '<circle cx="12" cy="8.75" r="3.5"/><path d="M5.5 19.25c1.1-3.1 3.6-4.75 6.5-4.75s5.4 1.65 6.5 4.75"/>',
   edit: '<path d="M4.5 19.5h4l10-10a2.12 2.12 0 0 0-3-3l-10 10z"/><path d="m13.5 7.5 3 3"/>',
   bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5h-14z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  moon: '<path d="M20 12.2A8 8 0 1 1 11.8 4a6 6 0 0 0 8.2 8.2z"/>',
   reload: '<path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 5v4h-4"/>',
   logout: '<path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14"/><path d="M10 16.5 5.5 12 10 7.5"/><path d="M5.5 12h10"/>',
   open: '<rect x="4" y="5" width="16" height="14" rx="3"/><path d="m10.5 9.5 3 2.5-3 2.5"/>',
