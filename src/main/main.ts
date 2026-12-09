@@ -23,7 +23,7 @@ import { notify } from './notify';
 import { Overlay } from './overlay';
 import { applyWebPolicy, windowShortcuts } from './policy';
 import { isQuietHours, readQuiet } from './quiet';
-import { addSounds, DEFAULT_SOUND, isKnownSound, listSounds, openSoundsFolder, soundCue } from './sounds';
+import { addSounds, DEFAULT_SOUND, isKnownSound, listSounds, openSoundsFolder, refreshSounds, soundCue } from './sounds';
 import { store, StoredAccount, WindowState } from './store';
 import { restartToUpdate, startUpdates, updateReady } from './updates';
 
@@ -37,6 +37,18 @@ const MANAGER_ANCHOR: Point = { x: 6, y: BAR_HEIGHT };
 
 // `npm start` keeps its accounts apart from the installed app's.
 if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'Letterbox Dev'));
+
+// One bad promise or timer callback must not take the app down while mail is arriving.
+// What goes in the log is the error's type and top frame, with any address cut out.
+let errorsLogged = 0;
+function logProblem(kind: string, error: unknown): void {
+  if (errorsLogged++ >= 25) return;
+  const frame = error instanceof Error ? (error.stack?.split('\n')[1]?.trim() ?? '') : '';
+  const text = error instanceof Error ? `${error.name}: ${error.message} ${frame}` : String(error);
+  log(`${kind}: ${text.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '<address>').slice(0, 300)}`);
+}
+process.on('uncaughtException', (error) => logProblem('uncaught error', error));
+process.on('unhandledRejection', (reason) => logProblem('unhandled rejection', reason));
 
 // Notifications and taskbar grouping are tied to this id. The installer gives the
 // Start menu shortcut the same one.
@@ -52,6 +64,8 @@ let overlay: Overlay;
 let notifier: MailNotifier;
 let tray: Tray | null = null;
 let quitting = false;
+/** Where a quit is in waiting for the cookies to reach the disk. */
+let quitState: 'open' | 'flushing' | 'done' = 'open';
 let shownOnce = false;
 let trayHasUnread: boolean | null = null;
 let trayMenuKey = '';
@@ -89,11 +103,28 @@ function start(): void {
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   });
 
-  app.on('before-quit', () => {
+  // Sign-in cookies are written to disk in the background, so quitting waits for each account
+  // to finish writing them. A quit that is already waiting, or that has waited, is let through.
+  app.on('before-quit', (event) => {
     quitting = true;
     saveWindowState();
     store.flush();
-    for (const account of accounts?.loadedAccounts() ?? []) account.flushCookies();
+    if (quitState !== 'open') {
+      if (quitState === 'flushing') event.preventDefault();
+      return;
+    }
+    const loaded = accounts?.loadedAccounts() ?? [];
+    if (loaded.length === 0) return;
+    quitState = 'flushing';
+    event.preventDefault();
+    const finish = () => {
+      if (quitState === 'done') return;
+      quitState = 'done';
+      app.quit();
+    };
+    // A page that never answers must not keep the app from closing.
+    setTimeout(finish, 3000).unref();
+    void Promise.all(loaded.map((account) => account.flushCookies())).then(finish, finish);
   });
 
   // Closing the window only hides it. Mail keeps arriving until Quit.
@@ -184,6 +215,14 @@ function createWindow(): BrowserWindow {
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   window.webContents.on('before-input-event', (event, input) => handleShortcut(event, input));
 
+  // Back from Explorer or Task Manager: pick up sounds dropped into the folder, and a change
+  // to the Start with Windows entry. Both are otherwise remembered.
+  window.on('focus', () => {
+    const before = loginCache;
+    loginCache = null;
+    if (refreshSounds() || (before !== null && before !== launchesAtLogin())) scheduleBroadcast();
+  });
+
   window.on('close', (event) => {
     if (quitting) return;
     event.preventDefault();
@@ -198,6 +237,8 @@ function createWindow(): BrowserWindow {
   });
   window.on('session-end', () => {
     quitting = true;
+    // Windows is not going to wait.
+    quitState = 'done';
     saveWindowState();
     store.flush();
   });
@@ -418,12 +459,16 @@ function updateTray(): void {
   );
 }
 
+let loginCache: boolean | null = null;
+
+/** Asks Windows once and remembers. The menu and the panel ask often, and it is a registry read. */
 function launchesAtLogin(): boolean {
-  return app.isPackaged && app.getLoginItemSettings({ args: LOGIN_ARGS }).executableWillLaunchAtLogin;
+  return (loginCache ??= app.isPackaged && app.getLoginItemSettings({ args: LOGIN_ARGS }).executableWillLaunchAtLogin);
 }
 
 function setLaunchAtLogin(enabled: boolean): void {
   app.setLoginItemSettings({ openAtLogin: enabled, enabled, args: LOGIN_ARGS });
+  loginCache = null;
   store.data.loginItemSet = true;
   store.save();
   scheduleBroadcast();

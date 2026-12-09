@@ -299,10 +299,10 @@ export class Account {
     return !!current && isGoogleSignIn(current);
   }
 
-  /** Writes the sign-in cookies to disk now instead of within the next 30 seconds. */
-  flushCookies(): void {
-    if (this.webContents.isDestroyed()) return;
-    this.webContents.session.cookies.flushStore().catch(() => {});
+  /** Writes the sign-in cookies to disk now instead of within the next 30 seconds. Resolves when done. */
+  flushCookies(): Promise<void> {
+    if (this.webContents.isDestroyed()) return Promise.resolve();
+    return this.webContents.session.cookies.flushStore().catch(() => {});
   }
 
   setUnread(value: unknown): void {
