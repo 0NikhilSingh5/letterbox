@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Camera, microphone and clipboard reading now go only to Gmail, Chat and Meet, not to every Google page
+- The window title says "Letterbox" and the unread count, and no longer shows your address
+- Frames inside Gmail no longer listen for messages. Chat notification clicks still bring the app forward
+
 ## 0.3.0 · 30 November 2026
 
 Quiet hours.
