@@ -15,12 +15,24 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // What Gmail, Chat and Meet inside Gmail need. Everything else is refused.
 const ALLOWED_PERMISSIONS = new Set<string>([
   'notifications',
-  'clipboard-read',
   'clipboard-sanitized-write',
   'fullscreen',
-  'media',
   'speaker-selection',
 ]);
+
+// Camera, microphone and reading the clipboard go only to the pages that use them, by exact
+// host. A page on any other google.com address, a Google Sites page for one, gets neither.
+const PERMISSION_HOSTS: Record<string, string[]> = {
+  media: ['meet.google.com', 'chat.google.com'],
+  'clipboard-read': ['mail.google.com', 'chat.google.com'],
+};
+
+function hostAllowed(permission: string, origin: string): boolean {
+  const hosts = PERMISSION_HOSTS[permission];
+  if (!hosts) return true;
+  const url = parseUrl(origin);
+  return !!url && url.protocol === 'https:' && hosts.includes(url.hostname);
+}
 
 const preparedSessions = new WeakSet<Session>();
 
@@ -30,7 +42,8 @@ export function partitionFor(id: string): string {
 }
 
 function allowPermission(permission: string, origin: string, account: StoredAccount): boolean {
-  if (!ALLOWED_PERMISSIONS.has(permission) || !isGoogleOrigin(origin)) return false;
+  const known = ALLOWED_PERMISSIONS.has(permission) || permission in PERMISSION_HOSTS;
+  if (!known || !isGoogleOrigin(origin) || !hostAllowed(permission, origin)) return false;
   if (permission === 'notifications') {
     // Quiet hours stop every pop-up from the account, Chat's too. Chromium asks again before
     // each one, so they come back by themselves when the quiet hours end.

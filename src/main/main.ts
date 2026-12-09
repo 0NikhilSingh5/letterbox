@@ -338,7 +338,9 @@ function broadcast(): void {
   };
   win.webContents.send('ui:state', state);
   if (!overlay.contents.isDestroyed()) overlay.contents.send('ui:state', state);
-  win.setTitle(accounts.active?.title || 'Letterbox');
+  // Gmail's own title carries the address, so the window never shows it.
+  const unread = accounts.totalUnread();
+  win.setTitle(unread > 0 ? `Letterbox · ${unread} unread` : 'Letterbox');
   updateTray();
 }
 

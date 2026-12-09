@@ -15,7 +15,11 @@ function hookNotifications(channel: string): void {
   class LetterboxNotification extends Native {
     constructor(title: string, options?: NotificationOptions) {
       super(title, options);
-      this.addEventListener('click', () => window.postMessage({ [channel]: 'notification-click' }, '*'));
+      this.addEventListener('click', () => {
+        // A Chat frame hands the click up to Gmail's page, which is the only one that listens.
+        if (window.top && window.top !== window) window.top.postMessage({ [channel]: 'notification-click' }, 'https://mail.google.com');
+        else window.postMessage({ [channel]: 'notification-click' }, '*');
+      });
     }
   }
   Object.defineProperty(LetterboxNotification, 'permission', { get: () => Native.permission });
@@ -34,13 +38,16 @@ if (location.hostname === 'mail.google.com' || location.hostname === 'chat.googl
   }
 }
 
-window.addEventListener('message', (event) => {
-  if (event.source !== window) return;
-  const data: unknown = event.data;
-  if (data && typeof data === 'object' && (data as Record<string, unknown>)[CHANNEL] === 'notification-click') {
-    ipcRenderer.send('account:notification-click');
-  }
-});
+// Frames get this script too (Chat's needs the hook above), but only the top page talks to the app.
+if (window.top === window) {
+  window.addEventListener('message', (event) => {
+    if (event.origin !== 'https://mail.google.com' && event.origin !== 'https://chat.google.com') return;
+    const data: unknown = event.data;
+    if (data && typeof data === 'object' && (data as Record<string, unknown>)[CHANNEL] === 'notification-click') {
+      ipcRenderer.send('account:notification-click');
+    }
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Everything below reads the top-level page only.
