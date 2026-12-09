@@ -11,6 +11,8 @@ interface UiAccount {
   signedIn: boolean;
   /** Open on Google's sign-in page, for a new account or one Google signed out. */
   needsSignIn: boolean;
+  /** The page can't load. retryAt is when the next try starts (ms since 1970), null while one is running. */
+  loadError: { retryAt: number | null } | null;
   /** Has a tab open. A closed account stays signed in. */
   open: boolean;
   pinned: boolean;
@@ -91,6 +93,7 @@ type AccountAction =
   | { type: 'pin'; id: string; pinned: boolean }
   | { type: 'rename'; id: string; label: string }
   | { type: 'reload'; id: string }
+  | { type: 'retry'; id: string }
   | { type: 'add' }
   | { type: 'start-at-login'; enabled: boolean }
   | { type: 'email-app' }

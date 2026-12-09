@@ -90,6 +90,10 @@ export class Account {
   private host = '';
   private retries = 0;
   private retryTimer: NodeJS.Timeout | null = null;
+  private retryUrl = '';
+  private failedLoad = false;
+  /** Set while the page can't load, so the bar can say so. Cleared by the next good load. */
+  loadError: { retryAt: number | null } | null = null;
 
   constructor(
     readonly stored: StoredAccount,
@@ -175,15 +179,26 @@ export class Account {
       this.updateSignedIn(url);
       this.rememberUrl(url);
     });
+    contents.on('did-start-loading', () => {
+      this.failedLoad = false;
+    });
     contents.on('did-finish-load', () => {
+      // Chromium also reports a finished load for its own error page. That is not a good load.
+      if (this.failedLoad) return;
       this.retries = 0;
+      if (this.loadError) {
+        this.loadError = null;
+        this.hooks.changed();
+      }
     });
     contents.on('dom-ready', () => {
       if (this.stored.zoom) contents.setZoomLevel(this.stored.zoom);
     });
     contents.on('did-fail-load', (_e, code, _description, url, isMainFrame) => {
       // -3 means another navigation replaced this one, which is not a failure.
-      if (isMainFrame && code !== -3) this.retryLater(url);
+      if (!isMainFrame || code === -3) return;
+      this.failedLoad = true;
+      this.retryLater(url, true);
     });
     contents.on('render-process-gone', (_e, details) => {
       if (details.reason !== 'clean-exit') this.retryLater(contents.getURL());
@@ -204,15 +219,28 @@ export class Account {
   }
 
   /** Backs off from 1s up to 30s, so a PC that wakes up offline reconnects on its own. */
-  private retryLater(url: string): void {
+  private retryLater(url: string, showError = false): void {
     if (this.retryTimer) return;
     const delay = Math.min(30_000, 1_000 * 2 ** this.retries++);
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null;
-      if (this.webContents.isDestroyed()) return;
-      const target = parseUrl(url);
-      this.load(target && isWebUrl(target) ? url : GMAIL_URL);
-    }, delay);
+    this.retryUrl = url;
+    if (showError) {
+      this.loadError = { retryAt: Date.now() + delay };
+      this.hooks.changed();
+    }
+    this.retryTimer = setTimeout(() => this.retryNow(), delay);
+  }
+
+  /** Tries again at once, from the Retry now button or when the wait is over. */
+  retryNow(): void {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    if (this.webContents.isDestroyed()) return;
+    if (this.loadError) {
+      this.loadError = { retryAt: null };
+      this.hooks.changed();
+    }
+    const target = parseUrl(this.retryUrl);
+    this.load(target && isWebUrl(target) ? this.retryUrl : GMAIL_URL);
   }
 
   private updateSignedIn(url: string): void {
