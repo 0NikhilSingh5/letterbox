@@ -157,8 +157,23 @@ if (window.top === window) {
   let reported = false;
   let timers: number[] = [];
 
+  // With a message open, Gmail's title is the subject and doesn't change when mail arrives.
+  // So the Inbox row is watched directly. The row can be replaced, so it is found again
+  // on every read, and a slow check backs this up.
+  let row: Element | null = null;
+  const rowWatcher = new MutationObserver(() => readCount());
+  const watchRow = () => {
+    const link = document.querySelector('[role="navigation"] a[href$="#inbox"]');
+    const next = link ? (link.closest('[data-tooltip]') ?? link.parentElement?.parentElement ?? link) : null;
+    if (next === row && row?.isConnected) return;
+    rowWatcher.disconnect();
+    row = next;
+    if (row) rowWatcher.observe(row, { attributes: true, characterData: true, childList: true, subtree: true });
+  };
+
   const readCount = () => {
     if (location.hostname !== 'mail.google.com') return;
+    watchRow();
     const count = readUnread();
     if (count !== null && count !== unread) {
       unread = count;
@@ -234,6 +249,8 @@ if (window.top === window) {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') settle(false);
     });
+    // The safety net: the count only, no colour and no profile.
+    window.setInterval(readCount, 15_000);
     // The app tells this page when it navigated: a new page, or Gmail moving between views.
     ipcRenderer.on('account:navigated', () => settle(false));
   };
