@@ -11,7 +11,11 @@
   const emptyText = byId<HTMLElement>('empty-text');
   const emptyList = byId<HTMLDivElement>('empty-list');
   const emptyAdd = byId<HTMLButtonElement>('empty-add');
+  const statusEl = byId<HTMLElement>('status');
+  const statusText = byId<HTMLElement>('status-text');
+  const statusRetry = byId<HTMLButtonElement>('status-retry');
   const tabs = new Map<string, HTMLElement>();
+  let statusTimer = 0;
 
   let state: UiState | null = null;
   let badgeTotal = -1;
@@ -27,6 +31,9 @@
   });
   addButton.addEventListener('click', () => api.act({ type: 'add' }));
   emptyAdd.addEventListener('click', () => api.act({ type: 'add' }));
+  statusRetry.addEventListener('click', () => {
+    if (state?.activeId) api.act({ type: 'retry', id: state.activeId });
+  });
 
   // Resting on + drops down every account. A quick click still adds one.
   // After the list has shown, the pointer has to leave + before it can show again, or it
@@ -61,9 +68,24 @@
   api.onSound((cue) => void playCue(cue));
   void document.fonts.load('500 13px "Google Sans"').finally(() => api.ready());
 
+  /** "Can't reach Gmail. Trying again in 8 s" for the tab on screen, counting down by itself. */
+  function renderStatus(): void {
+    window.clearInterval(statusTimer);
+    const error = state?.accounts.find((a) => a.id === state?.activeId)?.loadError;
+    statusEl.hidden = !error;
+    if (!error) return;
+    const paint = () => {
+      const wait = error.retryAt === null ? 0 : Math.max(0, Math.ceil((error.retryAt - Date.now()) / 1000));
+      statusText.textContent = wait > 0 ? `Can't reach Gmail. Trying again in ${wait} s` : "Can't reach Gmail. Trying now";
+    };
+    paint();
+    if (error.retryAt !== null) statusTimer = window.setInterval(paint, 500);
+  }
+
   function render(): void {
     if (!state) return;
     document.documentElement.dataset.mode = state.theme;
+    renderStatus();
     const open = state.accounts.filter((a) => a.open);
     const openIds = new Set(open.map((a) => a.id));
 

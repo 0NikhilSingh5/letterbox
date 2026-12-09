@@ -311,6 +311,7 @@ function uiAccount(stored: StoredAccount): UiAccount {
     unread: live?.unread ?? 0,
     signedIn: live ? live.signedIn : !!stored.email,
     needsSignIn: !!live && !live.signedIn && live.onSignInPage,
+    loadError: live?.loadError ?? null,
     open: !!live,
     pinned: !!stored.pinned,
     notify: stored.notify !== false,
@@ -468,6 +469,9 @@ function act(action: AccountAction): void {
     case 'reload':
       accounts.find(action.id)?.webContents.reload();
       break;
+    case 'retry':
+      accounts.find(action.id)?.retryNow();
+      break;
     case 'add':
       showWindow();
       accounts.add();
@@ -569,6 +573,7 @@ function parseAction(raw: unknown): AccountAction | null {
   switch (a.type) {
     case 'open':
     case 'reload':
+    case 'retry':
       return isId(a.id) ? { type: a.type, id: a.id } : null;
     case 'notifications':
       return typeof a.enabled === 'boolean' ? { type: 'notifications', enabled: a.enabled } : null;
