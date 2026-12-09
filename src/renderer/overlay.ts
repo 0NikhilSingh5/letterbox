@@ -374,7 +374,24 @@
       api.act({ type: 'add' });
     });
 
-    return [head, rows, add, el('div', 'sep'), ...settingRows()];
+    // Asked once, in place of turning it on without a word.
+    const ask = (state as UiState).settings.askStartAtLogin ? [startAtLoginAsk()] : [];
+
+    return [head, ...ask, rows, add, el('div', 'sep'), ...settingRows()];
+  }
+
+  function startAtLoginAsk(): HTMLElement {
+    const box = el('div', 'ask-row');
+    const yes = el('button', 'ask-yes', 'Yes');
+    yes.type = 'button';
+    const no = el('button', 'ask-no', 'Not now');
+    no.type = 'button';
+    yes.addEventListener('click', () => api.act({ type: 'start-at-login-answer', yes: true }));
+    no.addEventListener('click', () => api.act({ type: 'start-at-login-answer', yes: false }));
+    const buttons = el('div', 'ask-buttons');
+    buttons.append(yes, no);
+    box.append(el('div', 'ask-text', 'Start Letterbox with Windows?'), buttons);
+    return box;
   }
 
   function subtitle(account: UiAccount): string {

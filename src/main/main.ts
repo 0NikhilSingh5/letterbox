@@ -161,7 +161,6 @@ function start(): void {
     createTray();
     registerIpc();
 
-    if (app.isPackaged && !store.data.loginItemSet) setLaunchAtLogin(true);
     startUpdates(() => {
       trayMenuKey = '';
       updateTray();
@@ -375,6 +374,7 @@ function broadcast(): void {
     theme: currentTheme(),
     settings: {
       startAtLogin: launchesAtLogin(),
+      askStartAtLogin: shouldAskLogin(),
       installed: app.isPackaged,
       notifications: store.data.appNotifications !== false,
       sounds: listSounds(),
@@ -466,6 +466,14 @@ function launchesAtLogin(): boolean {
   return (loginCache ??= app.isPackaged && app.getLoginItemSettings({ args: LOGIN_ARGS }).executableWillLaunchAtLogin);
 }
 
+/**
+ * Whether to show the one-time question. A copy that has ever written the setting, or answered,
+ * or already starts with Windows, is left exactly as it is.
+ */
+function shouldAskLogin(): boolean {
+  return app.isPackaged && !store.data.loginItemSet && !store.data.loginAsked && !launchesAtLogin();
+}
+
 function setLaunchAtLogin(enabled: boolean): void {
   app.setLoginItemSettings({ openAtLogin: enabled, enabled, args: LOGIN_ARGS });
   loginCache = null;
@@ -523,6 +531,12 @@ function act(action: AccountAction): void {
       break;
     case 'start-at-login':
       setLaunchAtLogin(action.enabled);
+      break;
+    case 'start-at-login-answer':
+      if (action.yes) setLaunchAtLogin(true);
+      store.data.loginAsked = true;
+      store.save();
+      scheduleBroadcast();
       break;
     case 'email-app':
       void shell.openExternal('ms-settings:defaultapps?registeredAppUser=Letterbox');
@@ -640,6 +654,8 @@ function parseAction(raw: unknown): AccountAction | null {
       return isId(a.id) && typeof a.label === 'string' ? { type: 'rename', id: a.id, label: a.label } : null;
     case 'start-at-login':
       return typeof a.enabled === 'boolean' ? { type: 'start-at-login', enabled: a.enabled } : null;
+    case 'start-at-login-answer':
+      return typeof a.yes === 'boolean' ? { type: 'start-at-login-answer', yes: a.yes } : null;
     case 'theme':
       return a.theme === 'amoled' || a.theme === 'dark' || a.theme === 'light' ? { type: 'theme', theme: a.theme } : null;
     case 'add':
