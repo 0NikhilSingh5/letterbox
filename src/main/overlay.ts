@@ -26,6 +26,9 @@ export class Overlay {
         contextIsolation: true,
         nodeIntegration: false,
         spellcheck: false,
+        // This page is only ever hidden by the app. Throttling it would make a fade or a panel
+        // stall the first time it opens after a while. Gmail's own pages keep throttling on.
+        backgroundThrottling: false,
       },
     });
     this.view.setBackgroundColor('#00000000');

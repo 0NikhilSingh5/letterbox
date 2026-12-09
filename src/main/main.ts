@@ -21,7 +21,7 @@ import { composeUrl, findMailto } from './mailto';
 import { MailNotifier } from './notifier';
 import { notify } from './notify';
 import { Overlay } from './overlay';
-import { applyWebPolicy } from './policy';
+import { applyWebPolicy, windowShortcuts } from './policy';
 import { isQuietHours, readQuiet } from './quiet';
 import { addSounds, DEFAULT_SOUND, isKnownSound, listSounds, openSoundsFolder, soundCue } from './sounds';
 import { store, StoredAccount, WindowState } from './store';
@@ -103,6 +103,8 @@ function start(): void {
     Menu.setApplicationMenu(null);
     win = createWindow();
     overlay = new Overlay(win, () => accounts?.active?.webContents.focus());
+    // The app's keys work while a panel is open too. Esc is left to the panel.
+    overlay.contents.on('before-input-event', (event, input) => handleShortcut(event, input));
     accounts = new AccountManager(win, {
       barHeight,
       changed: scheduleBroadcast,
@@ -629,6 +631,7 @@ function openCompose(mailto: string | null, account: Account | undefined = accou
     },
   });
   applyWebPolicy(compose.webContents, { openMailto: (url) => openCompose(url, account) });
+  windowShortcuts(compose);
   compose.loadURL(composeUrl(mailto)).catch(() => {});
 }
 
