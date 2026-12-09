@@ -1,4 +1,4 @@
-import { BrowserWindow, shell, WebContents } from 'electron';
+import { BrowserWindow, Input, shell, WebContents } from 'electron';
 import { appIconPath } from './assets';
 import { showContextMenu } from './context-menu';
 import { externalTarget, isGmail, isGoogleSignIn, parseUrl, unwrapGoogleRedirect } from './links';
@@ -10,6 +10,29 @@ export interface PolicyHooks {
 /** Pages that stay inside the app. Everything else opens in the default browser. */
 function staysInApp(url: URL): boolean {
   return !unwrapGoogleRedirect(url) && (isGmail(url) || isGoogleSignIn(url));
+}
+
+/**
+ * Keys for a pop-up window (pop-out compose, print). They act on that window, not on the
+ * account tab behind it.
+ */
+export function windowShortcuts(child: BrowserWindow): void {
+  child.webContents.on('before-input-event', (event, input: Input) => {
+    if (input.type !== 'keyDown') return;
+    const key = input.key.length === 1 ? input.key.toLowerCase() : input.key;
+    const ctrl = input.control && !input.alt && !input.meta;
+    const contents = child.webContents;
+    if (ctrl && !input.shift && key === 'w') child.close();
+    else if ((ctrl && key === 'r') || key === 'F5') {
+      if (input.shift) contents.reloadIgnoringCache();
+      else contents.reload();
+    } else if (ctrl && (key === '=' || key === '+')) contents.setZoomLevel(Math.min(4, contents.getZoomLevel() + 0.5));
+    else if (ctrl && key === '-') contents.setZoomLevel(Math.max(-3, contents.getZoomLevel() - 0.5));
+    else if (ctrl && key === '0') contents.setZoomLevel(0);
+    else if (key === 'F11') child.setFullScreen(!child.isFullScreen());
+    else return;
+    event.preventDefault();
+  });
 }
 
 /**
@@ -36,7 +59,10 @@ export function applyWebPolicy(contents: WebContents, hooks: PolicyHooks): void 
     return { action: 'deny' };
   });
 
-  contents.on('did-create-window', (child) => applyWebPolicy(child.webContents, hooks));
+  contents.on('did-create-window', (child) => {
+    applyWebPolicy(child.webContents, hooks);
+    windowShortcuts(child);
+  });
 
   contents.on('will-navigate', (event, url) => {
     const parsed = parseUrl(url);

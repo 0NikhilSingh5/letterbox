@@ -5,6 +5,9 @@
 - Camera, microphone and clipboard reading now go only to Gmail, Chat and Meet, not to every Google page
 - The window title says "Letterbox" and the unread count, and no longer shows your address
 - Frames inside Gmail no longer listen for messages. Chat notification clicks still bring the app forward
+- Ctrl+W, Ctrl+R, zoom and F11 now work in a pop-out compose or print window, and act on that window
+- The app's shortcuts work while a panel or menu is open. Esc still closes the panel
+- The panel and the fade between accounts open without a stall after the app sat idle
 
 ## 0.3.0 · 30 November 2026
 
