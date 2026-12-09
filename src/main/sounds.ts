@@ -23,7 +23,21 @@ export function soundsDir(): string {
   return path.join(app.getPath('userData'), 'sounds');
 }
 
+let cached: UiSound[] | null = null;
+
+/** The built-in sounds and the user's own. Read from disk once, then kept until refreshSounds(). */
 export function listSounds(): UiSound[] {
+  return (cached ??= scanSounds());
+}
+
+/** Looks at the sounds folder again. Returns true if the list changed. */
+export function refreshSounds(): boolean {
+  const before = cached ? JSON.stringify(cached) : '';
+  cached = scanSounds();
+  return JSON.stringify(cached) !== before;
+}
+
+function scanSounds(): UiSound[] {
   let files: string[] = [];
   try {
     files = fs
@@ -72,6 +86,7 @@ export async function addSounds(win: BrowserWindow): Promise<string[]> {
     fs.copyFileSync(source, path.join(soundsDir(), name));
     added.push(`file:${name}`);
   }
+  refreshSounds();
   return added;
 }
 

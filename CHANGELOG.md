@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An unexpected error in the background is logged and the app keeps running, instead of stopping
+- Quitting now waits a moment for the sign-in cookies to reach the disk (up to 3 seconds)
+- The sound list and the Start with Windows setting are read once and remembered, not on every click. They are checked again when you come back to the window
 - When a tab can't load, the bar now says "Can't reach Gmail. Trying again in 8 s", with a Retry now button. It goes away on the next good load
 - The wait between tries now grows up to 30 s, as it was meant to. It was starting over at 1 s every time
 - Camera, microphone and clipboard reading now go only to Gmail, Chat and Meet, not to every Google page
