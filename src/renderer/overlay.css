@@ -1009,3 +1009,61 @@ body {
 .segmented button:hover:not([aria-checked='true']) {
   color: var(--on-card);
 }
+
+/* ---- The one-time "Start with Windows?" question ------------------------- */
+
+.ask-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 6px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--on-surface);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.ask-buttons {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+.ask-yes,
+.ask-no {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    background-color 160ms var(--ease),
+    transform 220ms var(--spring);
+}
+
+.ask-yes {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ask-no {
+  color: var(--accent);
+}
+
+.ask-no:hover {
+  background: var(--accent-soft);
+}
+
+.ask-yes:active,
+.ask-no:active {
+  transform: scale(0.95);
+}
+
+.ask-yes:focus-visible,
+.ask-no:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

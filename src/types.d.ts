@@ -49,6 +49,8 @@ type ThemeChoice = 'amoled' | 'dark' | 'light';
 
 interface UiSettings {
   startAtLogin: boolean;
+  /** Show the one-time "Start Letterbox with Windows?" row. */
+  askStartAtLogin: boolean;
   /** Running from the installer, so start-at-login and email links are available. */
   installed: boolean;
   /** The app's own new-mail pop-ups. While on, Gmail's own pop-ups are muted. */
@@ -96,6 +98,7 @@ type AccountAction =
   | { type: 'retry'; id: string }
   | { type: 'add' }
   | { type: 'start-at-login'; enabled: boolean }
+  | { type: 'start-at-login-answer'; yes: boolean }
   | { type: 'email-app' }
   | { type: 'quit' }
   | { type: 'notifications'; enabled: boolean }

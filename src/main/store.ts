@@ -37,6 +37,8 @@ export interface Config {
   window?: WindowState;
   /** Set once the login item has been written, so a choice made in Task Manager is never overwritten. */
   loginItemSet: boolean;
+  /** The one-time "Start Letterbox with Windows?" row was answered, either way. */
+  loginAsked?: boolean;
   trayHintShown: boolean;
   /** The app's own new-mail pop-ups with sounds. While on, Gmail's own pop-ups are muted. */
   appNotifications: boolean;
