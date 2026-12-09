@@ -59,23 +59,59 @@ function firstNumber(text: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** The inbox unread count, the same number Gmail shows next to "Inbox". */
-function readUnread(): number | null {
+interface UnreadReading {
+  /** The count from the Inbox link in the side bar, if the link was found with a readable number. */
+  link: number | null;
+  linkFound: boolean;
+  /** The count in the tab title. Only the inbox list's title carries it. */
+  title: number | null;
+}
+
+function readUnreadSources(): UnreadReading {
   const link = document.querySelector('[role="navigation"] a[href$="#inbox"]');
+  let fromLink: number | null = null;
   if (link) {
-    const fromLink = firstNumber(link.getAttribute('aria-label') ?? '') ?? firstNumber(link.getAttribute('title') ?? '');
-    if (fromLink !== null) return fromLink;
-    // The number can also sit in its own element beside the link.
-    const row = link.closest('[data-tooltip]') ?? link.parentElement?.parentElement;
-    const count = row
-      ? [...row.querySelectorAll('div, span')].find((el) => el.children.length === 0 && /^\d[\d.,\s]*$/.test(el.textContent?.trim() ?? ''))
-      : undefined;
-    return count ? firstNumber(count.textContent ?? '') : 0;
+    fromLink = firstNumber(link.getAttribute('aria-label') ?? '') ?? firstNumber(link.getAttribute('title') ?? '');
+    if (fromLink === null) {
+      // The number can also sit in its own element beside the link.
+      const row = link.closest('[data-tooltip]') ?? link.parentElement?.parentElement;
+      const count = row
+        ? [...row.querySelectorAll('div, span')].find((el) => el.children.length === 0 && /^\d[\d.,\s]*$/.test(el.textContent?.trim() ?? ''))
+        : undefined;
+      fromLink = count ? firstNumber(count.textContent ?? '') : null;
+    }
   }
-  // Fallback: while the inbox list is open the tab title reads "Inbox (3) - you@gmail.com - Gmail".
-  if (!/^(#inbox)?$/.test(location.hash)) return null;
-  const match = document.title.match(/^[^-(]+\((\d[\d.,\s]*)\)\s-\s/);
-  return match ? firstNumber(match[1]) : null;
+  // While the inbox list is open the tab title reads "Inbox (3) - you@gmail.com - Gmail".
+  let fromTitle: number | null = null;
+  if (/^(#inbox)?$/.test(location.hash)) {
+    const match = document.title.match(/^[^-(]+\((\d[\d.,\s]*)\)\s-\s/);
+    fromTitle = match ? firstNumber(match[1]) : null;
+  }
+  return { link: fromLink, linkFound: !!link, title: fromTitle };
+}
+
+/**
+ * The inbox unread count, the same number Gmail shows next to "Inbox". The side bar link and
+ * the tab title can each be wrong or missing, so the one that shows unread mail wins.
+ * A link with no number at all means nothing is unread.
+ */
+function readUnread(): number | null {
+  const { link, linkFound, title } = readUnreadSources();
+  const found = [link, title].filter((n): n is number => n !== null);
+  const nonZero = found.find((n) => n > 0);
+  if (nonZero !== undefined) return nonZero;
+  if (found.length) return 0;
+  return linkFound ? 0 : null;
+}
+
+/** What went wrong with the page, if it doesn't look the way this code expects. Never any content. */
+function pageShape(): string | null {
+  if (!/^\/mail\//.test(location.pathname) || !/^Inbox\b/.test(document.title) || !/^(#inbox)?$/.test(location.hash)) return null;
+  const { link, linkFound, title } = readUnreadSources();
+  if (!linkFound) return 'no-inbox-link';
+  if (link === null && title) return 'no-number-in-link';
+  if (link !== null && title !== null && link !== title) return 'link-and-title-differ';
+  return null;
 }
 
 /** Name, address and photo from the account button at the top right of Gmail. */
@@ -90,14 +126,25 @@ function readProfile(): { email: string | null; name: string | null; avatar: str
   return { email, name, avatar };
 }
 
+const COLOR = /^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*(?:[,/]\s*(?:1(?:\.0+)?|100%)\s*)?\)$/;
+
+/** "rgb(246, 248, 252)", "rgb(246 248 252)" or the same with an alpha of 1, as #f6f8fc. Anything see-through is null. */
+function solidHex(color: string): string | null {
+  const m = color.match(COLOR);
+  if (!m) return null;
+  const parts = [m[1], m[2], m[3]].map(Number);
+  if (parts.some((n) => n > 255)) return null;
+  return '#' + parts.map((n) => n.toString(16).padStart(2, '0')).join('');
+}
+
 /** The solid colour behind the top of the page, so the app's bar can match it. */
 function readSurface(): string | null {
   const start = document.elementFromPoint(Math.floor(window.innerWidth / 2), 2);
   for (let node: Element | null = start; node; node = node.parentElement) {
     const style = getComputedStyle(node);
     if (style.backgroundImage !== 'none' && !style.backgroundImage.startsWith('linear-gradient')) return null;
-    const color = style.backgroundColor;
-    if (/^rgb\(/.test(color) || /^rgba\(.*,\s*1\)$/.test(color)) return color;
+    const hex = solidHex(style.backgroundColor);
+    if (hex) return hex;
   }
   return null;
 }
@@ -106,21 +153,30 @@ if (window.top === window) {
   let unread: number | null = null;
   let profile = '';
   let surface = '';
+  let lastTitle: string | null = null;
+  let reported = false;
+  let timers: number[] = [];
 
-  const tick = () => {
-    if (location.hostname === 'mail.google.com') {
-      const count = readUnread();
-      if (count !== null && count !== unread) {
-        unread = count;
-        ipcRenderer.send('account:unread', count);
-      }
-      const next = readProfile();
-      const key = JSON.stringify(next);
-      if (next.email && key !== profile) {
-        profile = key;
-        ipcRenderer.send('account:profile', next);
-      }
+  const readCount = () => {
+    if (location.hostname !== 'mail.google.com') return;
+    const count = readUnread();
+    if (count !== null && count !== unread) {
+      unread = count;
+      ipcRenderer.send('account:unread', count);
     }
+  };
+
+  const readProfileNow = () => {
+    if (location.hostname !== 'mail.google.com') return;
+    const next = readProfile();
+    const key = JSON.stringify(next);
+    if (next.email && key !== profile) {
+      profile = key;
+      ipcRenderer.send('account:profile', next);
+    }
+  };
+
+  const readColour = () => {
     const color = readSurface();
     if (color && color !== surface) {
       surface = color;
@@ -128,16 +184,58 @@ if (window.top === window) {
     }
   };
 
+  const checkShape = () => {
+    if (reported || location.hostname !== 'mail.google.com') return;
+    const problem = pageShape();
+    if (!problem) return;
+    reported = true;
+    ipcRenderer.send('account:shape', problem);
+  };
+
+  /**
+   * Gmail draws its page well after the document loads, so a new page is read a few times
+   * while it settles. After that nothing runs until the title changes, the page is
+   * navigated or it comes back on screen.
+   */
+  let wantAll = false;
+  const settle = (all: boolean) => {
+    // A navigation must not cancel the first full read of a page that is still loading.
+    wantAll ||= all;
+    for (const id of timers) window.clearTimeout(id);
+    timers = [0, 400, 1500, 4000].map((delay) =>
+      window.setTimeout(() => {
+        readColour();
+        if (wantAll) {
+          readCount();
+          readProfileNow();
+        }
+        if (delay === 4000) {
+          wantAll = false;
+          checkShape();
+        }
+      }, delay),
+    );
+  };
+
+  const onTitle = () => {
+    if (document.title === lastTitle) return;
+    lastTitle = document.title;
+    // Gmail changes the title the moment mail arrives, so this is the fast path for the count.
+    readCount();
+    readProfileNow();
+  };
+
   const watch = () => {
-    tick();
-    // Gmail updates the title the moment mail arrives, so watch it for a fast count.
-    const title = document.querySelector('title');
-    if (title) new MutationObserver(tick).observe(title, { childList: true, characterData: true, subtree: true });
+    lastTitle = document.title;
+    settle(true);
+    // The title element can be replaced, so watch the whole head.
+    new MutationObserver(onTitle).observe(document.head, { childList: true, characterData: true, subtree: true });
     // An account that was in the background reports its colour the moment it comes on screen.
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') tick();
+      if (document.visibilityState === 'visible') settle(false);
     });
-    setInterval(tick, 2000);
+    // The app tells this page when it navigated: a new page, or Gmail moving between views.
+    ipcRenderer.on('account:navigated', () => settle(false));
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch, { once: true });

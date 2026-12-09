@@ -4,6 +4,10 @@
 
 - When a tab can't load, the bar now says "Can't reach Gmail. Trying again in 8 s", with a Retry now button. It goes away on the next good load
 - The wait between tries now grows up to 30 s, as it was meant to. It was starting over at 1 s every time
+- The unread count falls back to the tab title when Gmail's side bar gives no number, and takes whichever shows unread mail
+- If Gmail's page ever stops matching what the app reads, one line goes to the log, with no addresses or subjects
+- Name and colour are no longer checked every 2 seconds. They are read when the title changes, the page moves, or it comes back on screen. The unread count is read when the Inbox row changes, and every 15 seconds as a back-up
+- Page colours written as rgb() or rgba() with other spacing now work
 - Camera, microphone and clipboard reading now go only to Gmail, Chat and Meet, not to every Google page
 - The window title says "Letterbox" and the unread count, and no longer shows your address
 - Frames inside Gmail no longer listen for messages. Chat notification clicks still bring the app forward

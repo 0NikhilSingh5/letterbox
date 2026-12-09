@@ -2,6 +2,7 @@ import { BrowserWindow, Input, session, Session, WebContents, WebContentsView } 
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import { handleDownloads } from './downloads';
+import { log } from './log';
 import { GMAIL_URL, isGmail, isGmailMarketing, isGoogleOrigin, isGoogleSignIn, isWebUrl, parseUrl, SIGN_IN_URL } from './links';
 import { applyWebPolicy } from './policy';
 import { isQuiet } from './quiet';
@@ -11,6 +12,20 @@ import { store, StoredAccount } from './store';
 export const DEFAULT_SURFACE = '#f6f8fc';
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+
+const SHAPE_PROBLEMS = new Set(['no-inbox-link', 'no-number-in-link', 'link-and-title-differ']);
+
+const SOLID = /^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*(?:[,/]\s*(?:1(?:\.0+)?|100%)\s*)?\)$/;
+
+/** #rrggbb from "#rrggbb", or from an rgb()/rgba() with an alpha of 1. Anything else is null. */
+export function solidColour(color: string): string | null {
+  if (/^#[0-9a-f]{6}$/i.test(color)) return color.toLowerCase();
+  const m = color.match(SOLID);
+  if (!m) return null;
+  const parts = [m[1], m[2], m[3]].map(Number);
+  if (parts.some((n) => n > 255)) return null;
+  return '#' + parts.map((n) => n.toString(16).padStart(2, '0')).join('');
+}
 
 // What Gmail, Chat and Meet inside Gmail need. Everything else is refused.
 const ALLOWED_PERMISSIONS = new Set<string>([
@@ -173,9 +188,11 @@ export class Account {
       }
       this.updateSignedIn(url);
       this.rememberUrl(url);
+      this.pageNavigated();
     });
     contents.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame) return;
+      this.pageNavigated();
       this.updateSignedIn(url);
       this.rememberUrl(url);
     });
@@ -241,6 +258,11 @@ export class Account {
     }
     const target = parseUrl(this.retryUrl);
     this.load(target && isWebUrl(target) ? this.retryUrl : GMAIL_URL);
+  }
+
+  /** Tells the page's script to look at its colours again, as it has just moved somewhere. */
+  private pageNavigated(): void {
+    if (!this.webContents.isDestroyed()) this.webContents.send('account:navigated');
   }
 
   private updateSignedIn(url: string): void {
@@ -320,12 +342,25 @@ export class Account {
     this.hooks.changed();
   }
 
-  /** Takes only an opaque rgb() colour, as the preload sends, which Electron and CSS both accept as it is. */
+  /**
+   * Takes a solid colour as the preload sends it: #rrggbb, or rgb() or rgba() with an alpha of 1,
+   * in any spacing. It is kept and handed to Electron as #rrggbb.
+   */
   applySurface(color: unknown): void {
-    if (typeof color !== 'string' || !/^rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)$/.test(color) || color === this.surface) return;
-    this.surface = color;
-    this.view.setBackgroundColor(color);
+    const hex = typeof color === 'string' ? solidColour(color) : null;
+    if (!hex || hex === this.surface) return;
+    this.surface = hex;
+    this.view.setBackgroundColor(hex);
     this.hooks.changed();
+  }
+
+  private shapeReported = false;
+
+  /** Gmail's page doesn't look the way the unread reader expects. Logged once per account, with no content. */
+  noteShape(problem: unknown): void {
+    if (this.shapeReported || typeof problem !== 'string' || !SHAPE_PROBLEMS.has(problem)) return;
+    this.shapeReported = true;
+    log(`unread: Gmail's page looks different (${problem}), account ${this.id}`);
   }
 
   zoomBy(step: number): void {

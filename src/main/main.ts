@@ -720,6 +720,7 @@ function registerIpc(): void {
 
   ipcMain.on('account:unread', (event, count: unknown) => fromGmail(event)?.setUnread(count));
   ipcMain.on('account:profile', (event, profile: unknown) => fromGmail(event)?.applyProfile(profile));
+  ipcMain.on('account:shape', (event, problem: unknown) => fromGmail(event)?.noteShape(problem));
   ipcMain.on('account:surface', (event, color: unknown) => fromAccount(event, true)?.applySurface(color));
   ipcMain.on('account:notification-click', (event) => {
     // Only Google pages can bring the window forward, not a frame inside an email.
